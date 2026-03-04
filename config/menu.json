@@ -1,0 +1,62 @@
+{
+  "main": [
+    {
+      "name": "Features",
+      "url": "/#features"
+    },
+    {
+      "name": "Pricing",
+      "url": "/pricing"
+    }
+  ],
+  "footer": [
+    {
+      "name": "Pricing",
+      "url": "/pricing"
+    },
+    {
+      "name": "Documentation",
+      "url": "/docs"
+    },
+    {
+      "name": "Terms of Service",
+      "url": "/terms"
+    },
+    {
+      "name": "Privacy Policy",
+      "url": "/privacy"
+    }
+  ],
+  "dashboard": [
+    {
+      "name": "Dashboard",
+      "url": "/dashboard",
+      "icon": "home"
+    },
+    {
+      "name": "Databases",
+      "url": "/databases",
+      "icon": "database"
+    },
+    {
+      "name": "Teams",
+      "url": "/teams",
+      "icon": "users"
+    },
+    {
+      "name": "Activity",
+      "url": "/activity",
+      "icon": "activity"
+    },
+    {
+      "name": "Billing",
+      "url": "/billing",
+      "icon": "credit-card"
+    },
+    {
+      "name": "Settings",
+      "url": "/settings",
+      "icon": "settings"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "site": {
+    "title": "CocoDB",
+    "base_url": "/",
+    "favicon": "/images/favicon.png",
+    "logo": "/images/logo.svg",
+    "logo_width": "160",
+    "logo_height": "34",
+    "logo_text": "CocoDB"
+  },
+
+  "settings": {
+    "pagination": 10,
+    "api_base_url": "http://127.0.0.1:8000"
+  },
+
+  "params": {
+    "tag_manager_id": "",
+    "footer_content": "PostgreSQL Database-as-a-Service. Deploy, manage, and scale your databases with ease.",
+    "copyright": "© 2024 CocoDB. All rights reserved."
+  },
+
+  "contact_info": {
+    "email": "support@cocodb.io"
+  },
+
+  "nav_button": {
+    "enable": true,
+    "label": "Get Started",
+    "link": "/signup"
+  },
+
+  "metadata": {
+    "meta_author": "CocoDB",
+    "meta_image": "/images/og-image.png",
+    "meta_description": "CocoDB - PostgreSQL Database-as-a-Service. Create and manage PostgreSQL databases in seconds."
+  },
+
+  "call_to_action": {
+    "enable": true,
+    "title": "Ready to Get Started?",
+    "content": "Deploy your first PostgreSQL database in seconds. No credit card required for the free tier.",
+    "button": {
+      "label": "Create Free Database",
+      "link": "/signup"
+    }
+  },
+
+  "disqus": {
+    "enable": false,
+    "shortname": "",
+    "settings": {}
+  }
+}
