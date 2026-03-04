@@ -56,9 +56,7 @@ export default function RootLayout({ children }) {
       <body suppressHydrationWarning={true}>
 {/* <TwSizeIndicator /> */}
         <AuthProvider>
-          <Header />
           {children}
-          <Footer />
         </AuthProvider>
       </body>
     </html>
