@@ -1,222 +1,110 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import * as THREE from "three";
 
+const LIME = "#C8FF00";
+const TEAL = "#00FFD1";
 const F = "'IBM Plex Mono',monospace";
 const S = "'Instrument Serif',Georgia,serif";
 
-/* ═══════════════ SVG LOGO ═══════════════ */
-function Logo({ size = 28 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <linearGradient
-          id="lg1"
-          x1="0"
-          y1="0"
-          x2="32"
-          y2="32"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#00ffaa" />
-          <stop offset="100%" stopColor="#00ccff" />
-        </linearGradient>
-        <linearGradient
-          id="lg2"
-          x1="0"
-          y1="0"
-          x2="32"
-          y2="32"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#00ffaa" stopOpacity="0.15" />
-          <stop offset="100%" stopColor="#00ccff" stopOpacity="0.05" />
-        </linearGradient>
-      </defs>
-      {/* Rounded square bg */}
-      <rect width="32" height="32" rx="9" fill="url(#lg2)" />
-      <rect
-        width="32"
-        height="32"
-        rx="9"
-        stroke="url(#lg1)"
-        strokeWidth="1"
-        strokeOpacity="0.3"
-      />
-      {/* Stylised C + database stack */}
-      {/* Outer C arc */}
-      <path
-        d="M22 10.5C19.8 8.9 17 8 14 8C9.6 8 6 11.6 6 16C6 20.4 9.6 24 14 24C17 24 19.8 23.1 22 21.5"
-        stroke="url(#lg1)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Inner horizontal lines suggesting DB layers */}
-      <line
-        x1="10"
-        y1="13.5"
-        x2="19"
-        y2="13.5"
-        stroke="url(#lg1)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeOpacity="0.6"
-      />
-      <line
-        x1="10"
-        y1="16"
-        x2="21"
-        y2="16"
-        stroke="url(#lg1)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-      <line
-        x1="10"
-        y1="18.5"
-        x2="19"
-        y2="18.5"
-        stroke="url(#lg1)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeOpacity="0.6"
-      />
-      {/* Top-right dot accent */}
-      <circle cx="25" cy="9" r="2.5" fill="#00ffaa" opacity="0.9" />
-      <circle cx="25" cy="9" r="1.2" fill="#000" opacity="0.6" />
-    </svg>
-  );
-}
-
-/* ═══════════════ CUSTOM CURSOR (desktop only) ═══════════════ */
+/* ─── CURSOR ─────────────────────────────────────────────────── */
 function Cursor() {
-  const dot = useRef(null),
-    ring = useRef(null);
+  const outer = useRef(null),
+    inner = useRef(null);
   const s = useRef({
-    mx: -100,
-    my: -100,
-    rx: -100,
-    ry: -100,
+    x: -200,
+    y: -200,
+    ox: -200,
+    oy: -200,
     hover: false,
-    txt: "",
-    clicking: false,
-    raf: null,
+    label: "",
   });
-
   useEffect(() => {
-    if (window.matchMedia("(pointer: coarse)").matches) return; // skip on touch
     const c = s.current;
-    const onMove = (e) => {
-      c.mx = e.clientX;
-      c.my = e.clientY;
+    const move = (e) => {
+      c.x = e.clientX;
+      c.y = e.clientY;
     };
-    const onOver = (e) => {
-      const t = e.target.closest("[data-cursor]");
+    const over = (e) => {
+      const t = e.target.closest("[data-tip]");
       c.hover = !!t;
-      c.txt = t?.dataset.cursor || "";
+      c.label = t?.dataset.tip || "";
     };
-    const onDown = () => {
-      c.clicking = true;
-    };
-    const onUp = () => {
-      c.clicking = false;
-    };
-
-    const loop = () => {
-      c.rx += (c.mx - c.rx) * 0.12;
-      c.ry += (c.my - c.ry) * 0.12;
-      if (dot.current) {
-        dot.current.style.left = c.mx + "px";
-        dot.current.style.top = c.my + "px";
-        dot.current.style.width = c.clicking ? "6px" : "8px";
-        dot.current.style.height = c.clicking ? "6px" : "8px";
-        dot.current.style.background = c.hover ? "#00ffaa" : "#fff";
-      }
-      if (ring.current) {
-        ring.current.style.left = c.rx + "px";
-        ring.current.style.top = c.ry + "px";
-        ring.current.style.width = c.hover ? "60px" : "32px";
-        ring.current.style.height = c.hover ? "60px" : "32px";
-        ring.current.style.borderColor = c.hover
-          ? "#00ffaa"
-          : "rgba(255,255,255,.35)";
-        ring.current.style.borderRadius = c.hover ? "14px" : "50%";
-        ring.current.style.transform = `translate(-50%,-50%) rotate(${c.hover ? "6deg" : "0"}) scale(${c.clicking ? 0.85 : 1})`;
-        const label = ring.current.querySelector("span");
-        if (label) {
-          label.textContent = c.txt;
-          label.style.opacity = c.hover ? "1" : "0";
+    let raf;
+    const tick = () => {
+      c.ox += (c.x - c.ox) * 0.1;
+      c.oy += (c.y - c.oy) * 0.1;
+      if (inner.current)
+        inner.current.style.transform = `translate(${c.x}px,${c.y}px) translate(-50%,-50%)`;
+      if (outer.current) {
+        outer.current.style.transform = `translate(${c.ox}px,${c.oy}px) translate(-50%,-50%)`;
+        outer.current.style.width = c.hover ? "60px" : "34px";
+        outer.current.style.height = c.hover ? "60px" : "34px";
+        outer.current.style.background = c.hover ? LIME : "transparent";
+        outer.current.style.mixBlendMode = c.hover ? "difference" : "normal";
+        outer.current.style.borderColor = c.hover
+          ? LIME
+          : "rgba(255,255,255,.3)";
+        const lbl = outer.current.querySelector("span");
+        if (lbl) {
+          lbl.textContent = c.label;
+          lbl.style.opacity = c.hover ? "1" : "0";
         }
       }
-      c.raf = requestAnimationFrame(loop);
+      raf = requestAnimationFrame(tick);
     };
-    window.addEventListener("mousemove", onMove, { passive: true });
-    window.addEventListener("mouseover", onOver, { passive: true });
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("mouseup", onUp);
-    c.raf = requestAnimationFrame(loop);
+    addEventListener("mousemove", move, { passive: true });
+    addEventListener("mouseover", over, { passive: true });
+    raf = requestAnimationFrame(tick);
     return () => {
-      cancelAnimationFrame(c.raf);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseover", onOver);
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("mouseup", onUp);
+      cancelAnimationFrame(raf);
+      removeEventListener("mousemove", move);
+      removeEventListener("mouseover", over);
     };
   }, []);
-
   return (
     <>
       <div
-        ref={dot}
+        ref={inner}
         style={{
-          width: 8,
-          height: 8,
+          position: "fixed",
+          zIndex: 99999,
+          pointerEvents: "none",
+          width: 6,
+          height: 6,
           background: "#fff",
           borderRadius: "50%",
-          position: "fixed",
-          pointerEvents: "none",
-          zIndex: 99999,
-          transform: "translate(-50%,-50%)",
+          willChange: "transform",
           mixBlendMode: "difference",
-          willChange: "left, top",
         }}
       />
       <div
-        ref={ring}
+        ref={outer}
         style={{
-          width: 32,
-          height: 32,
-          border: "1.5px solid rgba(255,255,255,.35)",
-          borderRadius: "50%",
           position: "fixed",
-          pointerEvents: "none",
           zIndex: 99998,
-          transform: "translate(-50%,-50%)",
+          pointerEvents: "none",
+          width: 34,
+          height: 34,
+          border: "1.5px solid rgba(255,255,255,.3)",
+          borderRadius: "50%",
+          willChange: "transform",
           transition:
-            "width .4s cubic-bezier(.16,1,.3,1),height .4s cubic-bezier(.16,1,.3,1),border-color .3s,border-radius .3s",
+            "width .35s cubic-bezier(.16,1,.3,1),height .35s,background .3s,border-color .3s",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          willChange: "left, top",
         }}
       >
         <span
           style={{
             fontSize: 7,
-            color: "#00ffaa",
-            textTransform: "uppercase",
-            letterSpacing: 2,
-            fontWeight: 700,
+            color: "#000",
             fontFamily: F,
+            fontWeight: 700,
+            letterSpacing: 1,
+            textTransform: "uppercase",
+            transition: "opacity .2s",
             opacity: 0,
-            transition: "opacity .3s",
           }}
         />
       </div>
@@ -224,141 +112,65 @@ function Cursor() {
   );
 }
 
-/* ═══════════════ WEBGL LIQUID BG ═══════════════ */
-function LiquidBG({ scroll }) {
-  const ref = useRef(null),
-    scrollRef = useRef(0);
+/* ─── REVEAL ─────────────────────────────────────────────────── */
+function useInView(t = 0.08) {
+  const ref = useRef(null);
+  const [v, setV] = useState(false);
   useEffect(() => {
-    scrollRef.current = scroll;
-  }, [scroll]);
-
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const vert = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}`;
-    const frag = `precision mediump float;
-uniform float uTime,uScroll;uniform vec2 uRes,uMouse;varying vec2 vUv;
-vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
-vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
-vec4 perm(vec4 x){return mod289(((x*34.)+1.)*x);}
-float noise(vec3 p){vec3 a=floor(p),d=p-a;d=d*d*(3.-2.*d);vec4 b=a.xxyy+vec4(0,1,0,1);vec4 k1=perm(b.xyxy),k2=perm(k1.xyxy+b.zzww);vec4 c2=k2+a.zzzz;vec4 k3=perm(c2),k4=perm(c2+1.);vec4 o1=fract(k3*(1./41.)),o2=fract(k4*(1./41.));vec4 o3=o2*d.z+o1*(1.-d.z);vec2 o4=o3.yw*d.x+o3.xz*(1.-d.x);return o4.y*d.y+o4.x*(1.-d.y);}
-float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.+100.;a*=.5;}return v;}
-void main(){vec2 uv=gl_FragCoord.xy/uRes;vec2 p=uv*2.-1.;p.x*=uRes.x/uRes.y;
-float t=uTime*.12,sc=uScroll*.0003;
-vec3 q=vec3(p*1.2,t);float f=fbm(q+fbm(q+fbm(q)));
-vec3 r=vec3(p*1.8+vec2(f*.4),t*.7+sc);float g=fbm(r+fbm(r));
-vec3 c1=vec3(0,1,.67),c2=vec3(0,.8,1),c3=vec3(.49,.36,.99);
-vec3 col=mix(c1,c2,f);col=mix(col,c3,g*.7);
-vec2 mp=uMouse*2.-1.;mp.x*=uRes.x/uRes.y;
-float mg=smoothstep(.8,0.,length(p-mp))*.12;
-float i2=f*g*1.6+mg;i2=smoothstep(.05,.65,i2);col*=i2*.28;
-col*=1.-length(uv-.5)*1.1;
-col+=(noise(vec3(gl_FragCoord.xy*.5,t*10.))-.5)*.025;
-gl_FragColor=vec4(col,1.);}`;
-
-    const dpr = Math.min(devicePixelRatio, 1.5);
-    const renderer = new THREE.WebGLRenderer({
-      canvas: c,
-      alpha: false,
-      antialias: false,
-      powerPreference: "high-performance",
-    });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(dpr);
-    const scene = new THREE.Scene(),
-      camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: vert,
-      fragmentShader: frag,
-      uniforms: {
-        uTime: { value: 0 },
-        uScroll: { value: 0 },
-        uRes: { value: new THREE.Vector2(innerWidth, innerHeight) },
-        uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setV(true);
+          obs.disconnect();
+        }
       },
-    });
-    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
-    const clock = new THREE.Clock();
-    let id,
-      mx = 0.5,
-      my = 0.5,
-      cmx = 0.5,
-      cmy = 0.5;
-    const anim = () => {
-      cmx += (mx - cmx) * 0.05;
-      cmy += (my - cmy) * 0.05;
-      mat.uniforms.uTime.value = clock.getElapsedTime();
-      mat.uniforms.uScroll.value = scrollRef.current;
-      mat.uniforms.uMouse.value.set(cmx, cmy);
-      renderer.render(scene, camera);
-      id = requestAnimationFrame(anim);
-    };
-    const onR = () => {
-      renderer.setSize(innerWidth, innerHeight);
-      mat.uniforms.uRes.value.set(innerWidth, innerHeight);
-    };
-    const onM = (e) => {
-      mx = e.clientX / innerWidth;
-      my = 1 - e.clientY / innerHeight;
-    };
-    addEventListener("resize", onR, { passive: true });
-    addEventListener("mousemove", onM, { passive: true });
-    anim();
-    return () => {
-      cancelAnimationFrame(id);
-      removeEventListener("resize", onR);
-      removeEventListener("mousemove", onM);
-      renderer.dispose();
-    };
+      { threshold: t },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
   }, []);
-
+  return [ref, v];
+}
+function Reveal({ children, delay = 0, y = 28 }) {
+  const [ref, v] = useInView();
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 0 }}>
-      <canvas
-        ref={ref}
-        style={{ display: "block", width: "100%", height: "100%" }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px)",
-          backgroundSize: "70px 70px",
-          maskImage:
-            "linear-gradient(to bottom,transparent 5%,black 25%,black 55%,transparent 90%)",
-          WebkitMaskImage:
-            "linear-gradient(to bottom,transparent 5%,black 25%,black 55%,transparent 90%)",
-          opacity: 0.4,
-          pointerEvents: "none",
-        }}
-      />
+    <div
+      ref={ref}
+      style={{
+        opacity: v ? 1 : 0,
+        transform: v ? "none" : `translateY(${y}px)`,
+        transition: `opacity .85s ease ${delay}s,transform .85s cubic-bezier(.16,1,.3,1) ${delay}s`,
+      }}
+    >
+      {children}
     </div>
   );
 }
 
-/* ═══════════════ HELPERS ═══════════════ */
-function MagBtn({ children, style: s = {}, ...p }) {
-  const ref = useRef(null),
-    [o, setO] = useState({ x: 0, y: 0 });
-  const mv = (e) => {
-    const r = ref.current.getBoundingClientRect();
-    setO({
-      x: (e.clientX - r.left - r.width / 2) * 0.2,
-      y: (e.clientY - r.top - r.height / 2) * 0.2,
-    });
-  };
+/* ─── MAGNETIC BUTTON ─────────────────────────────────────────── */
+function MagBtn({ children, style: s = {}, onClick, ...p }) {
+  const ref = useRef(null);
+  const [o, setO] = useState({ x: 0, y: 0 });
   return (
     <button
       ref={ref}
-      onMouseMove={mv}
+      onMouseMove={(e) => {
+        const r = ref.current.getBoundingClientRect();
+        setO({
+          x: (e.clientX - r.left - r.width / 2) * 0.2,
+          y: (e.clientY - r.top - r.height / 2) * 0.2,
+        });
+      }}
       onMouseLeave={() => setO({ x: 0, y: 0 })}
+      onClick={onClick}
       style={{
         transform: `translate(${o.x}px,${o.y}px)`,
         transition: o.x
-          ? "transform .15s"
-          : "transform .5s cubic-bezier(.16,1,.3,1)",
-        willChange: "transform",
+          ? "transform .12s"
+          : "transform .6s cubic-bezier(.16,1,.3,1)",
+        cursor: "none",
         ...s,
       }}
       {...p}
@@ -368,734 +180,175 @@ function MagBtn({ children, style: s = {}, ...p }) {
   );
 }
 
-function Reveal({ children, delay = 0, style: st = {} }) {
-  const ref = useRef(null),
-    [v, setV] = useState(false);
+/* ─── COUNTER ────────────────────────────────────────────────── */
+function Counter({ to, suffix = "", prefix = "" }) {
+  const [ref, v] = useInView(0.5);
+  const [n, setN] = useState(0);
+  const [f, setF] = useState(false);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => e.isIntersecting && setV(true),
-      { threshold: 0.1 },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
+    if (v && !f) setF(true);
+  }, [v]);
+  useEffect(() => {
+    if (!f) return;
+    let cur = 0;
+    const step = to / 50;
+    const t = setInterval(() => {
+      cur += step;
+      if (cur >= to) {
+        setN(to);
+        clearInterval(t);
+      } else setN(Math.floor(cur));
+    }, 22);
+    return () => clearInterval(t);
+  }, [f, to]);
   return (
-    <div
-      ref={ref}
-      style={{
-        opacity: v ? 1 : 0,
-        transform: v ? "translateY(0)" : "translateY(40px)",
-        transition: `all .8s cubic-bezier(.16,1,.3,1) ${delay}s`,
-        ...st,
-      }}
-    >
-      {children}
-    </div>
+    <span ref={ref}>
+      {prefix}
+      {n}
+      {suffix}
+    </span>
   );
 }
 
-function Glass({ children, style: s = {}, hover = true, ...p }) {
-  const [h, setH] = useState(false);
+/* ─── TICKER ─────────────────────────────────────────────────── */
+function Ticker({ items }) {
   return (
-    <div
-      onMouseEnter={() => setH(true)}
-      onMouseLeave={() => setH(false)}
-      style={{
-        background:
-          h && hover ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.02)",
-        border: `1px solid ${h && hover ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.05)"}`,
-        borderRadius: 20,
-        backdropFilter: "blur(12px)",
-        transition: "all .35s ease",
-        ...s,
-      }}
-      {...p}
-    >
-      {children}
-    </div>
-  );
-}
-
-/* ═══════════════ PRODUCT MOCKUP ═══════════════ */
-function HeroMockup() {
-  const [v, setV] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    setTimeout(() => setV(true), 600);
-    setIsMobile(window.innerWidth < 640);
-    const onR = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener("resize", onR);
-    return () => window.removeEventListener("resize", onR);
-  }, []);
-
-  if (isMobile) {
-    // Mobile: stacked single card, no absolute floats
-    return (
+    <div style={{ overflow: "hidden", display: "flex" }}>
       <div
         style={{
-          width: "100%",
-          maxWidth: 420,
-          margin: "40px auto 0",
-          opacity: v ? 1 : 0,
-          transform: v ? "translateY(0)" : "translateY(30px)",
-          transition: "all 1s cubic-bezier(.16,1,.3,1) .2s",
+          display: "flex",
+          whiteSpace: "nowrap",
+          animation: "tick 32s linear infinite",
         }}
       >
-        <Glass style={{ padding: 0, overflow: "hidden" }} hover={false}>
-          <div
-            style={{
-              padding: "12px 16px",
-              borderBottom: "1px solid rgba(255,255,255,.05)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <div style={{ display: "flex", gap: 6 }}>
-              {["#ff5f57", "#ffbd2e", "#28c840"].map((c) => (
-                <div
-                  key={c}
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: c,
-                    opacity: 0.7,
-                  }}
-                />
-              ))}
-            </div>
-            <span
-              style={{
-                fontSize: 10,
-                color: "rgba(255,255,255,.2)",
-                fontFamily: F,
-              }}
-            >
-              cocodb dashboard
-            </span>
-            <div />
-          </div>
-          <div style={{ padding: "16px" }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 12,
-              }}
-            >
+        {[0, 1, 2].map((r) => (
+          <div key={r} style={{ display: "flex", alignItems: "center" }}>
+            {items.map((item, i) => (
               <span
+                key={i}
                 style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: "#fff",
-                  fontFamily: F,
-                }}
-              >
-                my-saas-prod
-              </span>
-              <span
-                style={{
-                  fontSize: 10,
-                  color: "#00ffaa",
-                  fontFamily: F,
-                  background: "rgba(0,255,170,.1)",
-                  padding: "3px 10px",
-                  borderRadius: 100,
-                  fontWeight: 600,
-                }}
-              >
-                ● Healthy
-              </span>
-            </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: 8,
-                marginBottom: 12,
-              }}
-            >
-              {[
-                { l: "Queries/s", v: "2,847", c: "#00ffaa" },
-                { l: "Latency", v: "1.2ms", c: "#00ccff" },
-                { l: "Storage", v: "4.2 GB", c: "#7c5cfc" },
-                { l: "Cost", v: "$0.04", c: "#ffb347" },
-              ].map((s, i) => (
-                <div
-                  key={i}
-                  style={{
-                    background: "rgba(255,255,255,.02)",
-                    borderRadius: 10,
-                    padding: "10px 12px",
-                    border: "1px solid rgba(255,255,255,.04)",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 9,
-                      color: "rgba(255,255,255,.3)",
-                      fontFamily: F,
-                      textTransform: "uppercase",
-                      letterSpacing: 1,
-                      marginBottom: 4,
-                    }}
-                  >
-                    {s.l}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 700,
-                      color: s.c,
-                      fontFamily: F,
-                    }}
-                  >
-                    {s.v}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div
-              style={{
-                height: 50,
-                background: "rgba(255,255,255,.015)",
-                borderRadius: 10,
-                border: "1px solid rgba(255,255,255,.04)",
-                overflow: "hidden",
-              }}
-            >
-              <svg
-                width="100%"
-                height="50"
-                viewBox="0 0 440 60"
-                preserveAspectRatio="none"
-              >
-                <defs>
-                  <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#00ffaa" stopOpacity=".3" />
-                    <stop offset="100%" stopColor="#00ffaa" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M0,45 C40,42 80,35 120,30 C160,25 200,38 240,28 C280,18 320,22 360,15 C400,10 430,8 440,5 L440,60 L0,60Z"
-                  fill="url(#cg)"
-                />
-                <path
-                  d="M0,45 C40,42 80,35 120,30 C160,25 200,38 240,28 C280,18 320,22 360,15 C400,10 430,8 440,5"
-                  fill="none"
-                  stroke="#00ffaa"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </div>
-          </div>
-        </Glass>
-        {/* Inline pill stats instead of floating cards */}
-        <div
-          style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}
-        >
-          <Glass
-            hover={false}
-            style={{
-              padding: "10px 14px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              borderRadius: 12,
-              flex: 1,
-              minWidth: 140,
-            }}
-          >
-            <span style={{ fontSize: 14 }}>🚀</span>
-            <div>
-              <div
-                style={{
-                  fontSize: 10,
-                  fontWeight: 600,
-                  color: "#fff",
-                  fontFamily: F,
-                }}
-              >
-                Deployed
-              </div>
-              <div style={{ fontSize: 9, color: "#00ffaa", fontFamily: F }}>
-                us-east-1
-              </div>
-            </div>
-          </Glass>
-          <Glass
-            hover={false}
-            style={{
-              padding: "10px 14px",
-              borderRadius: 12,
-              flex: 1,
-              minWidth: 120,
-            }}
-          >
-            <div
-              style={{
-                fontSize: 9,
-                color: "rgba(255,255,255,.3)",
-                fontFamily: F,
-                marginBottom: 2,
-              }}
-            >
-              Monthly savings
-            </div>
-            <div style={{ fontSize: 20, color: "#00ffaa", fontFamily: S }}>
-              $133
-            </div>
-          </Glass>
-        </div>
-      </div>
-    );
-  }
-
-  // Desktop: original floating layout
-  return (
-    <div
-      style={{
-        position: "relative",
-        width: "100%",
-        maxWidth: 800,
-        height: 420,
-        margin: "60px auto 0",
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          left: "50%",
-          top: 0,
-          transform: `translateX(-50%) ${v ? "translateY(0)" : "translateY(30px)"}`,
-          opacity: v ? 1 : 0,
-          transition: "all 1s cubic-bezier(.16,1,.3,1) .2s",
-          width: 480,
-          zIndex: 2,
-        }}
-      >
-        <Glass style={{ padding: 0, overflow: "hidden" }} hover={false}>
-          <div
-            style={{
-              padding: "12px 16px",
-              borderBottom: "1px solid rgba(255,255,255,.05)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <div style={{ display: "flex", gap: 6 }}>
-              {["#ff5f57", "#ffbd2e", "#28c840"].map((c) => (
-                <div
-                  key={c}
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: c,
-                    opacity: 0.7,
-                  }}
-                />
-              ))}
-            </div>
-            <span
-              style={{
-                fontSize: 10,
-                color: "rgba(255,255,255,.2)",
-                fontFamily: F,
-              }}
-            >
-              cocodb dashboard
-            </span>
-            <div />
-          </div>
-          <div style={{ padding: "20px 20px 24px" }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 16,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: "#fff",
-                  fontFamily: F,
-                }}
-              >
-                my-saas-prod
-              </span>
-              <span
-                style={{
-                  fontSize: 10,
-                  color: "#00ffaa",
-                  fontFamily: F,
-                  background: "rgba(0,255,170,.1)",
-                  padding: "3px 10px",
-                  borderRadius: 100,
-                  fontWeight: 600,
-                }}
-              >
-                ● Healthy
-              </span>
-            </div>
-            <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
-              {[
-                { l: "Queries/s", v: "2,847", c: "#00ffaa" },
-                { l: "Latency", v: "1.2ms", c: "#00ccff" },
-                { l: "Storage", v: "4.2 GB", c: "#7c5cfc" },
-                { l: "Cost today", v: "$0.04", c: "#ffb347" },
-              ].map((s, i) => (
-                <div
-                  key={i}
-                  style={{
-                    flex: 1,
-                    background: "rgba(255,255,255,.02)",
-                    borderRadius: 10,
-                    padding: "10px 12px",
-                    border: "1px solid rgba(255,255,255,.04)",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 9,
-                      color: "rgba(255,255,255,.3)",
-                      fontFamily: F,
-                      textTransform: "uppercase",
-                      letterSpacing: 1,
-                      marginBottom: 4,
-                    }}
-                  >
-                    {s.l}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 700,
-                      color: s.c,
-                      fontFamily: F,
-                    }}
-                  >
-                    {s.v}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div
-              style={{
-                height: 60,
-                background: "rgba(255,255,255,.015)",
-                borderRadius: 10,
-                border: "1px solid rgba(255,255,255,.04)",
-                overflow: "hidden",
-              }}
-            >
-              <svg
-                width="100%"
-                height="60"
-                viewBox="0 0 440 60"
-                preserveAspectRatio="none"
-              >
-                <defs>
-                  <linearGradient id="cg2" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#00ffaa" stopOpacity=".3" />
-                    <stop offset="100%" stopColor="#00ffaa" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M0,45 C40,42 80,35 120,30 C160,25 200,38 240,28 C280,18 320,22 360,15 C400,10 430,8 440,5 L440,60 L0,60Z"
-                  fill="url(#cg2)"
-                />
-                <path
-                  d="M0,45 C40,42 80,35 120,30 C160,25 200,38 240,28 C280,18 320,22 360,15 C400,10 430,8 440,5"
-                  fill="none"
-                  stroke="#00ffaa"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </div>
-          </div>
-        </Glass>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 60,
-          transform: v
-            ? "translateX(0) rotate(-2deg)"
-            : "translateX(-20px) rotate(-2deg)",
-          opacity: v ? 1 : 0,
-          transition: "all 1s cubic-bezier(.16,1,.3,1) .5s",
-          zIndex: 3,
-          animation: v ? "floatA 6s ease-in-out infinite" : "none",
-          willChange: "transform",
-        }}
-      >
-        <Glass style={{ padding: "14px 18px", width: 220 }} hover={false}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              marginBottom: 8,
-            }}
-          >
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                background: "rgba(0,255,170,.12)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 12,
-              }}
-            >
-              🚀
-            </div>
-            <div>
-              <div
-                style={{
+                  padding: "0 24px",
                   fontSize: 11,
+                  letterSpacing: 3,
+                  textTransform: "uppercase",
+                  fontFamily: F,
+                  color: "rgba(255,255,255,.1)",
                   fontWeight: 600,
-                  color: "#fff",
-                  fontFamily: F,
                 }}
               >
-                Deployed
-              </div>
-              <div
-                style={{
-                  fontSize: 9,
-                  color: "rgba(255,255,255,.3)",
-                  fontFamily: F,
-                }}
-              >
-                2 seconds ago
-              </div>
-            </div>
+                {item}{" "}
+                <span style={{ color: `${LIME}30`, margin: "0 10px" }}>◆</span>
+              </span>
+            ))}
           </div>
-          <div style={{ fontSize: 10, color: "#00ffaa", fontFamily: F }}>
-            us-east-1 · branch/main
-          </div>
-        </Glass>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          right: 0,
-          top: 100,
-          transform: v
-            ? "translateX(0) rotate(1.5deg)"
-            : "translateX(20px) rotate(1.5deg)",
-          opacity: v ? 1 : 0,
-          transition: "all 1s cubic-bezier(.16,1,.3,1) .7s",
-          zIndex: 3,
-          animation: v ? "floatB 7s ease-in-out infinite" : "none",
-          willChange: "transform",
-        }}
-      >
-        <Glass style={{ padding: "14px 18px", width: 200 }} hover={false}>
-          <div
-            style={{
-              fontSize: 9,
-              color: "rgba(255,255,255,.3)",
-              fontFamily: F,
-              textTransform: "uppercase",
-              letterSpacing: 1,
-              marginBottom: 6,
-            }}
-          >
-            Monthly savings
-          </div>
-          <div
-            style={{
-              fontSize: 28,
-              fontWeight: 400,
-              fontFamily: S,
-              color: "#00ffaa",
-            }}
-          >
-            $133
-          </div>
-          <div
-            style={{
-              fontSize: 10,
-              color: "rgba(255,255,255,.25)",
-              fontFamily: F,
-              marginTop: 2,
-            }}
-          >
-            vs AWS RDS equivalent
-          </div>
-        </Glass>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: "50%",
-          bottom: -10,
-          marginLeft: -120,
-          transform: v ? "translateY(0)" : "translateY(20px)",
-          opacity: v ? 1 : 0,
-          transition: "all 1s cubic-bezier(.16,1,.3,1) .9s",
-          zIndex: 3,
-          animation: v ? "floatC 5s ease-in-out infinite" : "none",
-          willChange: "transform",
-        }}
-      >
-        <Glass
-          style={{
-            padding: "10px 16px",
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-          }}
-          hover={false}
-        >
-          <span
-            style={{
-              fontSize: 10,
-              color: "rgba(255,255,255,.4)",
-              fontFamily: F,
-            }}
-          >
-            SELECT * FROM users
-          </span>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: "#00ccff",
-              fontFamily: F,
-            }}
-          >
-            0.8ms
-          </span>
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              background: "#00ffaa",
-            }}
-          />
-        </Glass>
+        ))}
       </div>
     </div>
   );
 }
 
-/* ═══════════════ ANIMATED TERMINAL ═══════════════ */
+/* ─── TERMINAL ───────────────────────────────────────────────── */
 function Terminal() {
   const lines = [
     { t: "❯ cocodb deploy --name my-saas-prod", c: "#fff", d: 0 },
-    { t: "  ✓ Provisioning Postgres 16 instance...", c: "#00ffaa", d: 800 },
-    { t: "  ✓ Region: us-east-1 (auto-selected)", c: "#00ffaa", d: 1400 },
-    { t: "  ✓ Connection pooling enabled", c: "#00ffaa", d: 1800 },
-    { t: "", c: "", d: 2100 },
-    { t: "  Your connection string:", c: "rgba(255,255,255,.4)", d: 2400 },
+    { t: "", c: "", d: 500 },
     {
-      t: "  postgresql://user:****@my-saas-prod.cocodb.io/main",
-      c: "#00ccff",
-      d: 2800,
+      t: "  ▶  Provisioning Postgres 16...",
+      c: "rgba(255,255,255,.35)",
+      d: 700,
     },
-    { t: "", c: "", d: 3100 },
+    { t: `  ✓  Instance created              [0.6s]`, c: LIME, d: 1300 },
+    { t: `  ✓  Connection pooling enabled    [0.1s]`, c: LIME, d: 1600 },
+    { t: `  ✓  Scale-to-zero configured      [0.0s]`, c: LIME, d: 1850 },
+    { t: `  ✓  Automated backups active      [0.0s]`, c: LIME, d: 2100 },
+    { t: "", c: "", d: 2300 },
     {
-      t: "  Dashboard: https://app.cocodb.io/my-saas-prod",
-      c: "#7c5cfc",
-      d: 3400,
+      t: `  DATABASE_URL=postgresql://admin:****@`,
+      c: "rgba(255,255,255,.3)",
+      d: 2500,
     },
+    { t: `  my-saas-prod.cocodb.io:5432/main`, c: TEAL, d: 2600 },
+    { t: "", c: "", d: 2800 },
+    { t: `  Deploy time: 1.8s  ·  Idle cost: $0.00`, c: `${LIME}CC`, d: 3000 },
     {
-      t: "  Deploy time: 1.8s | est: $0.00 (scale-to-zero)",
-      c: "#00ffaa",
-      d: 3800,
+      t: `  Dashboard → app.cocodb.io/my-saas-prod`,
+      c: "rgba(167,139,250,.8)",
+      d: 3200,
     },
   ];
-  const [n, setN] = useState(0),
-    ref = useRef(null),
-    [vis, setVis] = useState(false);
+  const [n, setN] = useState(0);
+  const [vis, setVis] = useState(false);
+  const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const obs = new IntersectionObserver(
-      ([e]) => e.isIntersecting && setVis(true),
-      { threshold: 0.3 },
+      ([e]) => {
+        if (e.isIntersecting) {
+          setVis(true);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.25 },
     );
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
   useEffect(() => {
     if (!vis) return;
-    const t = lines.map((l, i) => setTimeout(() => setN(i + 1), l.d));
-    return () => t.forEach(clearTimeout);
+    const ts = lines.map((l, i) => setTimeout(() => setN(i + 1), l.d));
+    return () => ts.forEach(clearTimeout);
   }, [vis]);
-
   return (
-    <div
-      ref={ref}
-      data-cursor="copy"
-      style={{ position: "relative", maxWidth: 620, margin: "0 auto" }}
-    >
+    <div ref={ref} style={{ position: "relative" }}>
       <div
         style={{
           position: "absolute",
-          inset: -1,
-          borderRadius: 21,
+          inset: -1.5,
+          borderRadius: 17,
           overflow: "hidden",
-          opacity: 0.5,
+          pointerEvents: "none",
         }}
       >
         <div
           style={{
             position: "absolute",
-            top: "-50%",
-            left: "-50%",
-            width: "200%",
-            height: "200%",
-            background:
-              "conic-gradient(from 0deg,#00ffaa,#00ccff,#7c5cfc,#ff6b9d,#00ffaa)",
-            animation: "spin 6s linear infinite",
-            willChange: "transform",
+            top: "-60%",
+            left: "-60%",
+            width: "220%",
+            height: "220%",
+            background: `conic-gradient(from 0deg,${LIME},${TEAL},#A78BFA,${LIME})`,
+            animation: "spin 8s linear infinite",
+            opacity: 0.4,
           }}
         />
       </div>
       <div
         style={{
           position: "relative",
-          background: "rgba(4,4,12,.92)",
-          borderRadius: 20,
+          background: "#030303",
+          borderRadius: 16,
           overflow: "hidden",
-          backdropFilter: "blur(20px)",
         }}
       >
         <div
           style={{
-            padding: "12px 16px",
+            padding: "12px 18px",
             borderBottom: "1px solid rgba(255,255,255,.05)",
             display: "flex",
             alignItems: "center",
-            gap: 8,
+            gap: 7,
           }}
         >
           {["#ff5f57", "#ffbd2e", "#28c840"].map((c) => (
             <div
               key={c}
               style={{
-                width: 9,
-                height: 9,
+                width: 10,
+                height: 10,
                 borderRadius: "50%",
                 background: c,
-                opacity: 0.7,
+                opacity: 0.75,
               }}
             />
           ))}
@@ -1103,28 +356,25 @@ function Terminal() {
             style={{
               flex: 1,
               textAlign: "center",
-              fontSize: 10,
-              color: "rgba(255,255,255,.2)",
-              fontFamily: F,
+              fontSize: 9,
+              color: "rgba(255,255,255,.18)",
+              letterSpacing: 2,
             }}
           >
-            cocodb-cli v3.1
+            COCODB CLI — bash
           </span>
         </div>
-        <div
-          style={{ padding: "20px 22px", minHeight: 280, overflowX: "auto" }}
-        >
+        <div style={{ padding: "22px 24px", minHeight: 280, fontFamily: F }}>
           {lines.slice(0, n).map((l, i) => (
             <div
               key={i}
               style={{
+                fontSize: "clamp(10px,1.1vw,12px)",
                 color: l.c,
-                fontFamily: F,
-                fontSize: 12.5,
-                lineHeight: 1.8,
-                minHeight: l.t ? 22 : 10,
-                animation: "termIn .3s ease",
-                whiteSpace: "nowrap",
+                lineHeight: 1.9,
+                minHeight: l.t ? 22 : 8,
+                animation: "fadeUp .2s ease both",
+                whiteSpace: "pre",
               }}
             >
               {l.t}
@@ -1135,9 +385,10 @@ function Terminal() {
               style={{
                 display: "inline-block",
                 width: 7,
-                height: 16,
-                background: "#00ffaa",
+                height: 15,
+                background: LIME,
                 animation: "blink 1s step-end infinite",
+                verticalAlign: "middle",
               }}
             />
           )}
@@ -1147,711 +398,1619 @@ function Terminal() {
   );
 }
 
-/* ═══════════════ MOBILE NAV ═══════════════ */
-function MobileMenu({ open, onClose }) {
-  if (!open) return null;
+/* ─── DASHBOARD MOCKUP ───────────────────────────────────────── */
+function DashMockup() {
+  const [v, setV] = useState(false);
+  useEffect(() => {
+    setTimeout(() => setV(true), 700);
+  }, []);
   return (
     <div
       style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 200,
-        background: "rgba(0,0,0,.95)",
-        backdropFilter: "blur(20px)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 32,
+        position: "relative",
+        width: "100%",
+        opacity: v ? 1 : 0,
+        transform: v ? "none" : "translateY(24px)",
+        transition: "all 1s cubic-bezier(.16,1,.3,1) .3s",
       }}
     >
-      <button
-        onClick={onClose}
+      {/* glow */}
+      <div
         style={{
           position: "absolute",
-          top: 20,
-          right: 20,
-          background: "none",
-          border: "1px solid rgba(255,255,255,.1)",
-          color: "#fff",
-          borderRadius: 8,
-          padding: "6px 12px",
-          fontFamily: F,
-          fontSize: 11,
-          cursor: "pointer",
+          inset: -40,
+          background: `radial-gradient(ellipse 80% 60% at 50% 50%,${LIME}09 0%,transparent 65%)`,
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        style={{
+          background: "#0d0d0d",
+          border: "1px solid rgba(255,255,255,.08)",
+          borderRadius: 16,
+          overflow: "hidden",
+          boxShadow: "0 32px 80px rgba(0,0,0,.6)",
         }}
       >
-        ✕ close
-      </button>
-      {["Features", "How it works", "Pricing"].map((t) => (
-        <a
-          key={t}
-          href={`#${t.toLowerCase().replace(/ /g, "-")}`}
-          onClick={onClose}
+        {/* title bar */}
+        <div
           style={{
-            color: "rgba(255,255,255,.6)",
-            fontSize: 24,
-            textDecoration: "none",
-            fontFamily: S,
-            fontWeight: 400,
-            letterSpacing: "-.01em",
+            padding: "11px 16px",
+            borderBottom: "1px solid rgba(255,255,255,.05)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
           }}
         >
-          {t}
-        </a>
-      ))}
-      <button
+          <div style={{ display: "flex", gap: 6 }}>
+            {["#ff5f57", "#ffbd2e", "#28c840"].map((c) => (
+              <div
+                key={c}
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  background: c,
+                  opacity: 0.7,
+                }}
+              />
+            ))}
+          </div>
+          <span
+            style={{
+              fontSize: 9,
+              color: "rgba(255,255,255,.2)",
+              letterSpacing: 1.5,
+              fontFamily: F,
+            }}
+          >
+            cocodb · dashboard
+          </span>
+          <div
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 2,
+              background: `${LIME}30`,
+            }}
+          />
+        </div>
+        {/* content */}
+        <div style={{ padding: "16px 18px 20px" }}>
+          {/* project row */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 16,
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#fff",
+                  fontFamily: F,
+                  marginBottom: 2,
+                }}
+              >
+                my-saas-prod
+              </div>
+              <div
+                style={{
+                  fontSize: 9,
+                  color: "rgba(255,255,255,.25)",
+                  fontFamily: F,
+                  letterSpacing: 0.8,
+                }}
+              >
+                postgresql:// · us-east-1 · Postgres 16
+              </div>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                background: `${LIME}12`,
+                border: `1px solid ${LIME}30`,
+                borderRadius: 100,
+                padding: "4px 12px",
+              }}
+            >
+              <div
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: "50%",
+                  background: LIME,
+                  boxShadow: `0 0 6px ${LIME}`,
+                }}
+              />
+              <span
+                style={{
+                  fontSize: 9,
+                  color: LIME,
+                  fontWeight: 700,
+                  letterSpacing: 0.8,
+                  fontFamily: F,
+                }}
+              >
+                HEALTHY
+              </span>
+            </div>
+          </div>
+          {/* stat grid */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4,1fr)",
+              gap: 8,
+              marginBottom: 14,
+            }}
+          >
+            {[
+              { l: "Queries/s", v: "2,847", c: LIME },
+              { l: "Latency", v: "1.2ms", c: TEAL },
+              { l: "Storage", v: "4.2 GB", c: "#A78BFA" },
+              { l: "Cost/day", v: "$0.04", c: "#F97316" },
+            ].map((s, i) => (
+              <div
+                key={i}
+                style={{
+                  background: "rgba(255,255,255,.025)",
+                  borderRadius: 8,
+                  padding: "9px 10px",
+                  border: "1px solid rgba(255,255,255,.04)",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 8,
+                    color: "rgba(255,255,255,.25)",
+                    textTransform: "uppercase",
+                    letterSpacing: 1,
+                    marginBottom: 4,
+                    fontFamily: F,
+                  }}
+                >
+                  {s.l}
+                </div>
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: s.c,
+                    fontFamily: F,
+                  }}
+                >
+                  {s.v}
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* sparkline */}
+          <div
+            style={{
+              height: 48,
+              background: "rgba(255,255,255,.015)",
+              borderRadius: 8,
+              overflow: "hidden",
+              border: "1px solid rgba(255,255,255,.04)",
+            }}
+          >
+            <svg
+              width="100%"
+              height="48"
+              viewBox="0 0 460 48"
+              preserveAspectRatio="none"
+            >
+              <defs>
+                <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={LIME} stopOpacity=".2" />
+                  <stop offset="100%" stopColor={LIME} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M0,38 C55,35 90,26 140,20 C185,14 215,30 260,18 C305,6 340,14 390,6 C420,2 445,2 460,1 L460,48 L0,48Z"
+                fill="url(#sg)"
+              />
+              <path
+                d="M0,38 C55,35 90,26 140,20 C185,14 215,30 260,18 C305,6 340,14 390,6 C420,2 445,2 460,1"
+                fill="none"
+                stroke={LIME}
+                strokeWidth="1.5"
+              />
+            </svg>
+          </div>
+          {/* branches row */}
+          <div style={{ marginTop: 12, display: "flex", gap: 6 }}>
+            {[
+              { name: "main", color: LIME },
+              { name: "feat/auth", color: TEAL },
+              { name: "staging", color: "#A78BFA" },
+            ].map((b) => (
+              <div
+                key={b.name}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 5,
+                  background: "rgba(255,255,255,.02)",
+                  border: `1px solid ${b.color}25`,
+                  borderRadius: 6,
+                  padding: "4px 10px",
+                }}
+              >
+                <div
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: "50%",
+                    background: b.color,
+                    opacity: 0.8,
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: "rgba(255,255,255,.4)",
+                    fontFamily: F,
+                  }}
+                >
+                  {b.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {/* floating deploy pill */}
+      <div
         style={{
-          background: "#fff",
-          color: "#000",
-          border: "none",
-          borderRadius: 10,
-          padding: "13px 40px",
-          fontSize: 13,
-          fontWeight: 700,
-          fontFamily: F,
-          letterSpacing: 1,
-          marginTop: 8,
+          position: "absolute",
+          bottom: -16,
+          right: -12,
+          background: "#111",
+          border: "1px solid rgba(255,255,255,.08)",
+          borderRadius: 12,
+          padding: "10px 14px",
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          boxShadow: "0 12px 40px rgba(0,0,0,.5)",
+          animation: v ? "float 6s ease-in-out 1.5s infinite" : "none",
         }}
       >
-        GET STARTED
-      </button>
+        <span style={{ fontSize: 15 }}>🚀</span>
+        <div>
+          <div
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              color: "#fff",
+              fontFamily: F,
+            }}
+          >
+            Deployed
+          </div>
+          <div
+            style={{
+              fontSize: 9,
+              color: LIME,
+              fontFamily: F,
+              letterSpacing: 0.5,
+            }}
+          >
+            1.8s · branch/main
+          </div>
+        </div>
+      </div>
+      {/* floating savings pill */}
+      <div
+        style={{
+          position: "absolute",
+          top: -14,
+          left: -16,
+          background: "#111",
+          border: "1px solid rgba(255,255,255,.08)",
+          borderRadius: 12,
+          padding: "10px 14px",
+          boxShadow: "0 12px 40px rgba(0,0,0,.5)",
+          animation: v ? "float 7s ease-in-out 2s infinite" : "none",
+        }}
+      >
+        <div
+          style={{
+            fontSize: 9,
+            color: "rgba(255,255,255,.25)",
+            fontFamily: F,
+            marginBottom: 2,
+            letterSpacing: 1,
+          }}
+        >
+          vs AWS RDS
+        </div>
+        <div
+          style={{ fontFamily: S, fontSize: 20, color: LIME, lineHeight: 1 }}
+        >
+          $133 saved
+        </div>
+      </div>
     </div>
   );
 }
 
-/* ═══════════════ MAIN APP ═══════════════ */
+/* ─── TESTIMONIAL CARD ───────────────────────────────────────── */
+function Testi({ quote, name, role, company, avatar }) {
+  const [h, setH] = useState(false);
+  return (
+    <div
+      onMouseEnter={() => setH(true)}
+      onMouseLeave={() => setH(false)}
+      style={{
+        background: h ? "rgba(200,255,0,.025)" : "rgba(255,255,255,.02)",
+        border: `1px solid ${h ? "rgba(200,255,0,.12)" : "rgba(255,255,255,.055)"}`,
+        borderRadius: 14,
+        padding: "clamp(20px,2.5vw,28px)",
+        transition: "all .3s",
+        cursor: "none",
+      }}
+    >
+      {/* quote mark */}
+      <div
+        style={{
+          fontFamily: S,
+          fontSize: 48,
+          color: `${LIME}25`,
+          lineHeight: 0.8,
+          marginBottom: 12,
+          userSelect: "none",
+        }}
+      >
+        "
+      </div>
+      <p
+        style={{
+          fontSize: 13,
+          color: "rgba(255,255,255,.5)",
+          lineHeight: 1.8,
+          fontFamily: F,
+          marginBottom: 20,
+          fontStyle: "italic",
+        }}
+      >
+        "{quote}"
+      </p>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: "50%",
+            background: `linear-gradient(135deg,${LIME}40,${TEAL}40)`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 13,
+            fontWeight: 700,
+            color: "#080808",
+            fontFamily: F,
+            flexShrink: 0,
+          }}
+        >
+          {avatar}
+        </div>
+        <div>
+          <div
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: "#fff",
+              fontFamily: F,
+              letterSpacing: 0.3,
+            }}
+          >
+            {name}
+          </div>
+          <div
+            style={{
+              fontSize: 10,
+              color: "rgba(255,255,255,.25)",
+              fontFamily: F,
+            }}
+          >
+            {role} · {company}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── COMPARISON TABLE ───────────────────────────────────────── */
+function CompTable() {
+  const rows = [
+    {
+      feature: "Scale to zero",
+      coco: true,
+      neon: true,
+      supa: "partial",
+      aws: false,
+    },
+    {
+      feature: "Vanilla Postgres",
+      coco: true,
+      neon: true,
+      supa: true,
+      aws: true,
+    },
+    {
+      feature: "Free tier",
+      coco: "5 GB",
+      neon: "0.5 GB",
+      supa: "500 MB",
+      aws: false,
+    },
+    {
+      feature: "Instant branching",
+      coco: true,
+      neon: true,
+      supa: "partial",
+      aws: false,
+    },
+    {
+      feature: "Avg deploy time",
+      coco: "1.8s",
+      neon: "~3s",
+      supa: "~5s",
+      aws: "8+ min",
+    },
+    {
+      feature: "Pay for idle",
+      coco: false,
+      neon: false,
+      supa: false,
+      aws: true,
+    },
+    {
+      feature: "Cold start",
+      coco: "<500ms",
+      neon: "~150ms",
+      supa: "N/A",
+      aws: "N/A",
+    },
+    {
+      feature: "No vendor lock-in",
+      coco: true,
+      neon: true,
+      supa: "partial",
+      aws: false,
+    },
+  ];
+  const cols = [
+    { key: "coco", label: "CocoDB", highlight: true },
+    { key: "neon", label: "Neon" },
+    { key: "supa", label: "Supabase" },
+    { key: "aws", label: "AWS RDS" },
+  ];
+  const cell = (v, highlight) => {
+    if (v === true)
+      return (
+        <span
+          style={{
+            color: highlight ? LIME : "rgba(0,255,209,.7)",
+            fontSize: 14,
+          }}
+        >
+          ✓
+        </span>
+      );
+    if (v === false)
+      return (
+        <span style={{ color: "rgba(255,80,80,.5)", fontSize: 12 }}>✗</span>
+      );
+    if (v === "partial")
+      return (
+        <span
+          style={{ color: "rgba(255,180,60,.6)", fontSize: 11, fontFamily: F }}
+        >
+          partial
+        </span>
+      );
+    return (
+      <span
+        style={{
+          color: highlight ? LIME : "rgba(255,255,255,.45)",
+          fontFamily: F,
+          fontSize: 11,
+        }}
+      >
+        {v}
+      </span>
+    );
+  };
+  return (
+    <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+      <table
+        style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}
+      >
+        <thead>
+          <tr>
+            <th
+              style={{
+                padding: "12px 16px",
+                textAlign: "left",
+                fontSize: 9,
+                letterSpacing: 2,
+                color: "rgba(255,255,255,.2)",
+                textTransform: "uppercase",
+                fontFamily: F,
+                fontWeight: 600,
+                borderBottom: "1px solid rgba(255,255,255,.06)",
+              }}
+            >
+              Feature
+            </th>
+            {cols.map((c) => (
+              <th
+                key={c.key}
+                style={{
+                  padding: "12px 16px",
+                  textAlign: "center",
+                  fontSize: 10,
+                  letterSpacing: 1.5,
+                  color: c.highlight ? LIME : "rgba(255,255,255,.25)",
+                  textTransform: "uppercase",
+                  fontFamily: F,
+                  fontWeight: 700,
+                  borderBottom: `1px solid ${c.highlight ? "rgba(200,255,0,.2)" : "rgba(255,255,255,.06)"}`,
+                  background: c.highlight
+                    ? "rgba(200,255,0,.025)"
+                    : "transparent",
+                  borderRadius: c.highlight ? "4px 4px 0 0" : 0,
+                }}
+              >
+                {c.label}
+                {c.highlight && (
+                  <span
+                    style={{
+                      display: "block",
+                      fontSize: 7,
+                      letterSpacing: 2,
+                      color: `${LIME}60`,
+                      marginTop: 2,
+                    }}
+                  >
+                    ★ BEST
+                  </span>
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr
+              key={i}
+              style={{ borderBottom: "1px solid rgba(255,255,255,.04)" }}
+            >
+              <td
+                style={{
+                  padding: "13px 16px",
+                  fontSize: 12,
+                  color: "rgba(255,255,255,.4)",
+                  fontFamily: F,
+                }}
+              >
+                {r.feature}
+              </td>
+              {cols.map((c) => (
+                <td
+                  key={c.key}
+                  style={{
+                    padding: "13px 16px",
+                    textAlign: "center",
+                    background: c.highlight
+                      ? "rgba(200,255,0,.015)"
+                      : "transparent",
+                  }}
+                >
+                  {cell(r[c.key], c.highlight)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/* ─── FAQ ITEM ───────────────────────────────────────────────── */
+function FAQ({ q, a }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      style={{
+        borderBottom: "1px solid rgba(255,255,255,.05)",
+        cursor: "none",
+      }}
+      data-tip={open ? "close" : "open"}
+    >
+      <button
+        onClick={() => setOpen((o) => !o)}
+        style={{
+          width: "100%",
+          padding: "20px 0",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          background: "none",
+          border: "none",
+          color: "#fff",
+          cursor: "none",
+          textAlign: "left",
+          gap: 16,
+        }}
+      >
+        <span
+          style={{
+            fontSize: "clamp(13px,1.5vw,15px)",
+            fontFamily: F,
+            fontWeight: 600,
+            color: open ? "#fff" : "rgba(255,255,255,.6)",
+            transition: "color .3s",
+            letterSpacing: 0.2,
+          }}
+        >
+          {q}
+        </span>
+        <span
+          style={{
+            fontSize: 18,
+            color: open ? LIME : "rgba(255,255,255,.3)",
+            transition: "all .3s",
+            transform: open ? "rotate(45deg)" : "none",
+            flexShrink: 0,
+            lineHeight: 1,
+          }}
+        >
+          +
+        </span>
+      </button>
+      <div
+        style={{
+          maxHeight: open ? "300px" : "0",
+          overflow: "hidden",
+          transition: "max-height .4s cubic-bezier(.16,1,.3,1)",
+        }}
+      >
+        <p
+          style={{
+            fontSize: 13,
+            color: "rgba(255,255,255,.35)",
+            fontFamily: F,
+            lineHeight: 1.85,
+            paddingBottom: 20,
+          }}
+        >
+          {a}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MAIN
+═══════════════════════════════════════════════════════════════ */
 export default function CocoDB() {
-  const [scroll, setScroll] = useState(0),
-    [loaded, setLoaded] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [scrollY, setScrollY] = useState(0);
+  const [mouse, setMouse] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
-    setLoaded(true);
-    let ticking = false;
-    const fn = () => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
-          setScroll(window.scrollY);
-          ticking = false;
-        });
-        ticking = true;
-      }
+    const t = setTimeout(() => setLoaded(true), 100);
+    const onS = () => setScrollY(window.scrollY);
+    const onM = (e) =>
+      setMouse({
+        x: e.clientX / window.innerWidth - 0.5,
+        y: e.clientY / window.innerHeight - 0.5,
+      });
+    addEventListener("scroll", onS, { passive: true });
+    addEventListener("mousemove", onM, { passive: true });
+    return () => {
+      clearTimeout(t);
+      removeEventListener("scroll", onS);
+      removeEventListener("mousemove", onM);
     };
-    addEventListener("scroll", fn, { passive: true });
-    return () => removeEventListener("scroll", fn);
   }, []);
 
-  const heroOp = Math.max(0, 1 - scroll / 700);
+  const px = (f) => ({
+    transform: `translate(${mouse.x * f}px,${mouse.y * f}px)`,
+    transition: "transform .8s cubic-bezier(.16,1,.3,1)",
+  });
 
   return (
     <div
       style={{
-        background: "#000",
+        background: "#080808",
         color: "#fff",
         minHeight: "100vh",
-        cursor: "none",
         overflowX: "hidden",
+        cursor: "none",
+        fontFamily: F,
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&display=swap');
         *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
         html{scroll-behavior:smooth}
         body{cursor:none!important}
-        @media(pointer:coarse){body,*,a,button{cursor:auto!important}}
         a,button{cursor:none!important}
-        @keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
-        @keyframes termIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes spin{to{transform:rotate(360deg)}}
-        @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes marquee{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
-        @keyframes floatA{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(-1deg)}}
-        @keyframes floatB{0%,100%{transform:translateY(0) rotate(1.5deg)}50%{transform:translateY(-8px) rotate(2.5deg)}}
-        @keyframes floatC{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-        ::selection{background:#00ffaa30;color:#fff}
-        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:4px}
-
-        /* ── Responsive grid overrides ── */
-        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        .nav-links { display: flex; }
-        .hamburger { display: none; }
-        .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-
-        @media(max-width: 768px) {
-          .grid-3 { grid-template-columns: 1fr !important; }
-          .grid-2 { grid-template-columns: 1fr !important; }
-          .nav-links { display: none !important; }
-          .hamburger { display: flex !important; }
-          .footer-grid { flex-direction: column !important; gap: 32px !important; }
-          .footer-cols { display: none !important; }
-          .hero-cta button, .hero-cta a { width: 100%; justify-content: center; }
-          .hero-cta { flex-direction: column; align-items: stretch; padding: 0 12px; }
+        @keyframes tick  {from{transform:translateX(0)}to{transform:translateX(-33.33%)}}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes spin  {to{transform:rotate(360deg)}}
+        @keyframes blink {0%,49%{opacity:1}50%,100%{opacity:0}}
+        @keyframes float {0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+        @keyframes glitch{0%,95%{clip-path:none;transform:none}96%{clip-path:polygon(0 18%,100% 18%,100% 20%,0 20%);transform:translateX(-4px)}97.5%{clip-path:polygon(0 62%,100% 62%,100% 65%,0 65%);transform:translateX(3px)}99%{clip-path:none;transform:none}}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+        ::selection{background:rgba(200,255,0,.18)}
+        ::-webkit-scrollbar{width:2px}
+        ::-webkit-scrollbar-thumb{background:${LIME}40;border-radius:2px}
+        .nav-lnk{color:rgba(255,255,255,.28);font-size:10px;letter-spacing:2px;text-transform:uppercase;text-decoration:none;font-weight:600;transition:color .25s}
+        .nav-lnk:hover{color:${LIME}}
+        .tool-logo{display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border:1px solid rgba(255,255,255,.1);border-radius:10px;font-family:${F};font-size:11px;color:rgba(255,255,255,.55);font-weight:600;letter-spacing:.5px;transition:all .3s;cursor:none}
+        .tool-logo:hover{border-color:rgba(200,255,0,.3);color:#fff;background:rgba(200,255,0,.04)}
+        @media(max-width:1024px){
+          .hide-m{display:none!important}
+          .hero-row{grid-template-columns:1fr!important;}
+          .hero-stats{justify-content:flex-start!important}
+          .hero-cta{justify-content:flex-start!important}
+          .feat-3{grid-template-columns:1fr 1fr!important}
+          .step-row{flex-direction:column!important;gap:16px!important}
+          .testi-grid{grid-template-columns:1fr!important}
+          .footer-top{flex-direction:column!important;gap:28px!important}
         }
-        @media(max-width: 480px) {
-          .terminal-scroll { font-size: 11px !important; }
-        }
+        @media(max-width:540px){.feat-3{grid-template-columns:1fr!important}}
       `}</style>
 
       <Cursor />
-      <LiquidBG scroll={scroll} />
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
 
-      {/* ═══ NAV ═══ */}
+      {/* ── NAV ── */}
       <nav
         style={{
           position: "fixed",
           top: 0,
           left: 0,
           right: 0,
-          zIndex: 100,
-          padding: "0 24px",
-          height: 60,
+          zIndex: 200,
+          height: 62,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          background: scroll > 60 ? "rgba(0,0,0,.55)" : "transparent",
-          backdropFilter: scroll > 60 ? "blur(24px) saturate(140%)" : "none",
+          padding: "0 clamp(18px,4vw,52px)",
+          background: scrollY > 60 ? "rgba(8,8,8,.88)" : "transparent",
+          backdropFilter: scrollY > 60 ? "blur(20px)" : "none",
           borderBottom:
-            scroll > 60 ? "1px solid rgba(255,255,255,.04)" : "none",
+            scrollY > 60 ? "1px solid rgba(255,255,255,.05)" : "none",
           transition: "all .4s",
         }}
       >
-        <div
-          style={{ display: "flex", alignItems: "center", gap: 10 }}
-          data-cursor="home"
+        <a
+          href="/"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            textDecoration: "none",
+            cursor: "none",
+          }}
+          data-tip="home"
         >
-          <Logo size={28} />
+          <div
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 7,
+              background: LIME,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M12 5C10.8 4.2 9.2 3.6 7.2 3.6C4.4 3.6 2 6 2 8.8C2 11.6 4.4 14 7.2 14C9.2 14 10.8 13.4 12 12.6"
+                stroke="#080808"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <line
+                x1="5"
+                y1="7"
+                x2="10"
+                y2="7"
+                stroke="#080808"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+              <line
+                x1="5"
+                y1="9"
+                x2="11"
+                y2="9"
+                stroke="#080808"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
           <span
             style={{
-              fontSize: 15,
+              fontSize: 13,
               fontWeight: 700,
-              fontFamily: F,
-              letterSpacing: 2,
+              letterSpacing: 2.5,
+              color: "#fff",
             }}
           >
             COCODB
           </span>
-        </div>
-        {/* Desktop links */}
-        <div className="nav-links" style={{ alignItems: "center", gap: 28 }}>
-          {["Features", "How it works", "Pricing"].map((t) => (
-            <a
-              key={t}
-              href={`#${t.toLowerCase().replace(/ /g, "-")}`}
-              data-cursor="go"
-              style={{
-                color: "rgba(255,255,255,.35)",
-                fontSize: 11,
-                textDecoration: "none",
-                letterSpacing: 1.5,
-                fontFamily: F,
-                textTransform: "uppercase",
-                fontWeight: 500,
-                transition: "color .3s",
-              }}
-              onMouseEnter={(e) => (e.target.style.color = "#fff")}
-              onMouseLeave={(e) =>
-                (e.target.style.color = "rgba(255,255,255,.35)")
-              }
-            >
-              {t}
+        </a>
+        <div
+          className="hide-m"
+          style={{ display: "flex", gap: 32, alignItems: "center" }}
+        >
+          {["Features", "Pricing", "Docs"].map((l) => (
+            <a key={l} href={`#${l.toLowerCase()}`} className="nav-lnk">
+              {l}
             </a>
           ))}
+        </div>
+        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          <a href="/login" className="nav-lnk">
+            Sign in
+          </a>
           <MagBtn
-            data-cursor="start"
+            data-tip="start"
             style={{
-              background: "#fff",
-              color: "#000",
+              background: LIME,
+              color: "#080808",
               border: "none",
               borderRadius: 8,
-              padding: "7px 18px",
+              padding: "9px 20px",
               fontSize: 11,
               fontWeight: 700,
-              fontFamily: F,
               letterSpacing: 1,
+              fontFamily: F,
             }}
           >
-            GET STARTED
+            Free →
           </MagBtn>
         </div>
-        {/* Hamburger */}
-        <button
-          className="hamburger"
-          onClick={() => setMenuOpen(true)}
-          style={{
-            background: "none",
-            border: "1px solid rgba(255,255,255,.1)",
-            color: "#fff",
-            borderRadius: 8,
-            padding: "6px 12px",
-            fontFamily: F,
-            fontSize: 11,
-            display: "none",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
-            <line
-              x1="0"
-              y1="1"
-              x2="16"
-              y2="1"
-              stroke="white"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="0"
-              y1="6"
-              x2="16"
-              y2="6"
-              stroke="white"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="0"
-              y1="11"
-              x2="16"
-              y2="11"
-              stroke="white"
-              strokeWidth="1.5"
-            />
-          </svg>
-          menu
-        </button>
       </nav>
 
       {/* ═══ HERO ═══ */}
       <header
         style={{
           position: "relative",
-          zIndex: 1,
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
           justifyContent: "center",
-          textAlign: "center",
-          padding: "120px 24px 60px",
+          padding: "100px clamp(20px,5vw,60px) 60px",
+          overflow: "hidden",
         }}
       >
+        {/* ghost word */}
         <div
           style={{
-            opacity: loaded ? heroOp : 0,
-            transform: `translateY(${scroll * 0.12}px)`,
-            transition: loaded ? "opacity .05s" : "opacity 1s .3s",
-            willChange: "transform, opacity",
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            transform: `translate(-50%,-50%) translateY(${scrollY * 0.18}px)`,
+            fontSize: "clamp(150px,25vw,360px)",
+            fontFamily: S,
+            fontStyle: "italic",
+            color: "transparent",
+            WebkitTextStroke: "1px rgba(255,255,255,.022)",
+            lineHeight: 1,
+            whiteSpace: "nowrap",
+            pointerEvents: "none",
+            userSelect: "none",
+            zIndex: 0,
+            letterSpacing: "-.05em",
+          }}
+        >
+          FAST
+        </div>
+        {/* BG atmosphere — absolutely positioned, never flex children */}
+        <div
+          className="hide-m"
+          style={{
+            position: "absolute",
+            right: "5%",
+            top: "12%",
+            width: "clamp(260px,28vw,440px)",
+            height: "clamp(260px,28vw,440px)",
+            borderRadius: "50%",
+            background: `radial-gradient(ellipse,${LIME}13 0%,transparent 60%)`,
+            ...px(-20),
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        />
+        <div
+          className="hide-m"
+          style={{
+            position: "absolute",
+            left: "4%",
+            bottom: "16%",
+            width: "clamp(80px,9vw,150px)",
+            height: "clamp(80px,9vw,150px)",
+            borderRadius: "50%",
+            background: `radial-gradient(ellipse,${TEAL}10 0%,transparent 65%)`,
+            ...px(14),
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        />
+        <div
+          className="hide-m"
+          style={{
+            position: "absolute",
+            right: "3%",
+            bottom: "6%",
+            ...px(-10),
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        >
+          <svg
+            width="clamp(70px,8vw,120px)"
+            height="clamp(70px,8vw,120px)"
+            viewBox="0 0 120 120"
+          >
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              fill="none"
+              stroke={LIME}
+              strokeWidth=".8"
+              strokeDasharray="5 12"
+              style={{
+                animation: "spin 28s linear infinite",
+                opacity: 0.18,
+                transformOrigin: "60px 60px",
+              }}
+            />
+            <circle
+              cx="60"
+              cy="60"
+              r="36"
+              fill="none"
+              stroke={LIME}
+              strokeWidth=".5"
+              strokeDasharray="3 16"
+              style={{
+                animation: "spin 40s linear infinite reverse",
+                opacity: 0.1,
+                transformOrigin: "60px 60px",
+              }}
+            />
+          </svg>
+        </div>
+
+        <div
+          style={{
+            position: "relative",
+            zIndex: 1,
+            maxWidth: 1700,
             width: "100%",
           }}
         >
           <div
+            className="hero-row"
             style={{
-              display: "inline-flex",
+              display: "grid",
+              gridTemplateColumns: "1fr minmax(0,480px)",
+              gap: "clamp(32px,5vw,72px)",
               alignItems: "center",
-              gap: 10,
-              padding: "5px 16px",
-              borderRadius: 100,
-              border: "1px solid rgba(0,255,170,.15)",
-              background: "rgba(0,255,170,.04)",
-              marginBottom: 36,
-              animation: loaded
-                ? "fadeUp .8s cubic-bezier(.16,1,.3,1) both"
-                : "none",
             }}
           >
-            <span
-              style={{
-                width: 5,
-                height: 5,
-                borderRadius: "50%",
-                background: "#00ffaa",
-                boxShadow: "0 0 10px #00ffaa",
-              }}
-            />
-            <span
-              style={{
-                fontSize: 10,
-                letterSpacing: 2,
-                color: "rgba(255,255,255,.45)",
-                fontFamily: F,
-                fontWeight: 500,
-                textTransform: "uppercase",
-              }}
-            >
-              Now in public beta
-            </span>
+            {/* LEFT — copy */}
+            <div style={{ minWidth: 0 }}>
+              {/* badge */}
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  marginBottom: 28,
+                  opacity: loaded ? 1 : 0,
+                  transform: loaded ? "none" : "translateY(10px)",
+                  transition: "all .7s ease .1s",
+                }}
+              >
+                <span
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: "50%",
+                    background: LIME,
+                    boxShadow: `0 0 10px ${LIME}`,
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 10,
+                    letterSpacing: 3,
+                    color: "rgba(255,255,255,.35)",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Public Beta — Free tier included
+                </span>
+              </div>
+
+              {/* headline */}
+              <div
+                style={{
+                  fontSize: "clamp(48px,8.5vw,116px)",
+                  fontFamily: S,
+                  fontWeight: 400,
+                  lineHeight: 0.97,
+                  letterSpacing: "-.035em",
+                  marginBottom: "clamp(20px,2.5vw,36px)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "block",
+                    overflow: "hidden",
+                    lineHeight: 1.04,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "inline-block",
+                      transform: loaded ? "none" : "translateY(110%)",
+                      transition: "transform 1s cubic-bezier(.16,1,.3,1) .18s",
+                    }}
+                  >
+                    <span style={{ color: "#fff" }}>Serverless </span>
+                    <span
+                      style={{
+                        color: LIME,
+                        fontStyle: "italic",
+                        animation: loaded
+                          ? "glitch 9s ease 4s infinite"
+                          : "none",
+                      }}
+                    >
+                      Postgres.
+                    </span>
+                  </div>
+                </div>
+                <div
+                  style={{
+                    display: "block",
+                    overflow: "hidden",
+                    lineHeight: 1.04,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "inline-block",
+                      transform: loaded ? "none" : "translateY(110%)",
+                      transition: "transform 1s cubic-bezier(.16,1,.3,1) .32s",
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: "rgba(255,255,255,.18)",
+                        fontStyle: "italic",
+                      }}
+                    >
+                      Finally honest.
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* sub */}
+              <p
+                style={{
+                  fontSize: "clamp(13px,1.3vw,15px)",
+                  color: "rgba(255,255,255,.32)",
+                  lineHeight: 1.85,
+                  marginBottom: 28,
+                  opacity: loaded ? 1 : 0,
+                  transform: loaded ? "none" : "translateY(12px)",
+                  transition: "all .8s ease .55s",
+                }}
+              >
+                Deploy a production Postgres instance in{" "}
+                <strong
+                  style={{ color: "rgba(255,255,255,.7)", fontWeight: 600 }}
+                >
+                  under 2 seconds
+                </strong>
+                . Scale to zero when idle. 10× cheaper than AWS RDS. Zero
+                DevOps.
+              </p>
+
+              {/* CTA row */}
+              <div
+                className="hero-cta"
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  marginBottom: 32,
+                  opacity: loaded ? 1 : 0,
+                  transition: "opacity .8s ease .7s",
+                }}
+              >
+                <MagBtn
+                  data-tip="deploy"
+                  style={{
+                    background: LIME,
+                    color: "#080808",
+                    border: "none",
+                    borderRadius: 10,
+                    padding: "14px 32px",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    letterSpacing: 0.5,
+                    fontFamily: F,
+                  }}
+                >
+                  Start building free →
+                </MagBtn>
+                <MagBtn
+                  data-tip="docs"
+                  style={{
+                    background: "transparent",
+                    color: "rgba(255,255,255,.4)",
+                    border: "1px solid rgba(255,255,255,.1)",
+                    borderRadius: 10,
+                    padding: "14px 24px",
+                    fontSize: 12,
+                    fontWeight: 500,
+                    fontFamily: F,
+                  }}
+                >
+                  View docs
+                </MagBtn>
+              </div>
+
+              {/* trust micro-copy */}
+              <div
+                style={{
+                  fontSize: 10,
+                  color: "rgba(255,255,255,.18)",
+                  fontFamily: F,
+                  letterSpacing: 0.8,
+                  opacity: loaded ? 1 : 0,
+                  transition: "opacity .8s ease .85s",
+                }}
+              >
+                No credit card · Cancel anytime · Standard postgresql:// — works
+                with any tool
+              </div>
+            </div>
+
+            {/* RIGHT — product mockup */}
+            <div style={{ minWidth: 0 }}>
+              {" "}
+              <DashMockup />
+            </div>
           </div>
 
-          <h1
-            style={{
-              fontSize: "clamp(36px,7.5vw,88px)",
-              fontWeight: 400,
-              fontFamily: S,
-              lineHeight: 1,
-              letterSpacing: "-.03em",
-              marginBottom: 24,
-              animation: loaded
-                ? "fadeUp .8s cubic-bezier(.16,1,.3,1) .1s both"
-                : "none",
-            }}
-          >
-            <span style={{ color: "#fff" }}>Serverless Postgres</span>
-            <br />
-            <span
-              style={{
-                fontStyle: "italic",
-                background: "linear-gradient(135deg,#00ffaa,#00ccff)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-            >
-              hosting, simplified
-            </span>
-          </h1>
-
-          <p
-            style={{
-              fontSize: "clamp(13px,1.5vw,16px)",
-              color: "rgba(255,255,255,.35)",
-              maxWidth: 480,
-              margin: "0 auto 40px",
-              lineHeight: 1.8,
-              fontFamily: F,
-              animation: loaded
-                ? "fadeUp .8s cubic-bezier(.16,1,.3,1) .2s both"
-                : "none",
-              padding: "0 8px",
-            }}
-          >
-            Deploy production Postgres in seconds. Scale to zero when idle. 10×
-            cheaper than Neon, zero DevOps required.
-          </p>
-
+          {/* Stats row */}
           <div
-            className="hero-cta"
+            className="hero-stats"
             style={{
-              animation: loaded
-                ? "fadeUp .8s cubic-bezier(.16,1,.3,1) .3s both"
-                : "none",
+              display: "flex",
+              gap: "clamp(28px,5vw,64px)",
+              marginTop: "clamp(48px,6vw,72px)",
+              flexWrap: "wrap",
+              opacity: loaded ? 1 : 0,
+              transition: "opacity .8s ease 1s",
             }}
           >
-            <MagBtn
-              data-cursor="deploy"
-              style={{
-                background: "#fff",
-                color: "#000",
-                border: "none",
-                borderRadius: 10,
-                padding: "13px 32px",
-                fontSize: 13,
-                fontWeight: 700,
-                fontFamily: F,
-                letterSpacing: 0.5,
-              }}
-            >
-              Start building — it's free →
-            </MagBtn>
-            <MagBtn
-              data-cursor="read"
-              style={{
-                background: "transparent",
-                color: "rgba(255,255,255,.5)",
-                border: "1px solid rgba(255,255,255,.1)",
-                borderRadius: 10,
-                padding: "13px 32px",
-                fontSize: 13,
-                fontWeight: 500,
-                fontFamily: F,
-              }}
-            >
-              Documentation
-            </MagBtn>
+            {[
+              ["1,200+", "developers"],
+              ["1.2ms", "avg latency"],
+              ["$0", "idle cost"],
+              ["99.9%", "uptime SLA"],
+            ].map(([n, l]) => (
+              <div key={l}>
+                <div
+                  style={{
+                    fontSize: "clamp(22px,3vw,36px)",
+                    fontFamily: S,
+                    color: LIME,
+                    lineHeight: 1,
+                    letterSpacing: "-.02em",
+                  }}
+                >
+                  {n}
+                </div>
+                <div
+                  style={{
+                    fontSize: 9,
+                    color: "rgba(255,255,255,.2)",
+                    letterSpacing: 2.5,
+                    textTransform: "uppercase",
+                    marginTop: 4,
+                  }}
+                >
+                  {l}
+                </div>
+              </div>
+            ))}
           </div>
+        </div>
 
-          <HeroMockup />
+        {/* scroll hint */}
+        <div
+          style={{
+            position: "absolute",
+            bottom: 24,
+            left: "50%",
+            transform: "translateX(-50%)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 5,
+            opacity: 0.28,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 8,
+              letterSpacing: 3,
+              textTransform: "uppercase",
+            }}
+          >
+            SCROLL
+          </span>
+          <div
+            style={{
+              width: 1,
+              height: 34,
+              background: `linear-gradient(${LIME},transparent)`,
+            }}
+          />
         </div>
       </header>
 
-      {/* ═══ MARQUEE ═══ */}
+      {/* ═══ TOOL LOGOS ═══ */}
       <div
         style={{
-          position: "relative",
-          zIndex: 1,
-          padding: "32px 0",
-          borderTop: "1px solid rgba(255,255,255,.03)",
-          borderBottom: "1px solid rgba(255,255,255,.03)",
-          overflow: "hidden",
+          borderTop: "1px solid rgba(255,255,255,.04)",
+          borderBottom: "1px solid rgba(255,255,255,.04)",
+          padding: "24px clamp(20px,5vw,60px)",
+        }}
+      >
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <div
+            style={{
+              fontSize: 10,
+              letterSpacing: 3,
+              color: "rgba(255,255,255,.35)",
+              textTransform: "uppercase",
+              fontWeight: 600,
+              textAlign: "center",
+              marginBottom: 18,
+            }}
+          >
+            Drop-in replacement — works with every tool you already use
+          </div>
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              flexWrap: "wrap",
+              justifyContent: "center",
+            }}
+          >
+            {[
+              ["⚡", "Prisma"],
+              ["💧", "Drizzle"],
+              ["🐍", "Django"],
+              ["💎", "Rails"],
+              ["🐘", "Go pgx"],
+              ["🔺", "Next.js"],
+              ["🎵", "tRPC"],
+              ["⚗️", "Laravel"],
+            ].map(([icon, name]) => (
+              <div
+                key={name}
+                className="tool-logo"
+                style={{ color: "rgba(255,255,255,.55)" }}
+              >
+                <span>{icon}</span>
+                <span>{name}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ TICKER ═══ */}
+      <div style={{ padding: "13px 0", overflow: "hidden" }}>
+        <Ticker
+          items={[
+            "Instant deploy",
+            "Scale to zero",
+            "DB branching",
+            "Pure Postgres 16",
+            "12 regions",
+            "$0 idle cost",
+            "Open standard",
+            "No vendor lock-in",
+          ]}
+        />
+      </div>
+
+      {/* ═══ STATEMENT ═══ */}
+      <section
+        style={{
+          padding: "clamp(80px,11vw,150px) clamp(20px,5vw,60px)",
+          maxWidth: 1100,
+          margin: "0 auto",
         }}
       >
         <div
           style={{
             display: "flex",
-            animation: "marquee 35s linear infinite",
-            width: "max-content",
-            willChange: "transform",
+            gap: "clamp(40px,6vw,80px)",
+            alignItems: "center",
+            flexWrap: "wrap",
           }}
         >
-          {[0, 1].map((ri) => (
-            <div key={ri} style={{ display: "flex", alignItems: "center" }}>
-              {[
-                "Next.js",
-                "Prisma",
-                "Drizzle",
-                "Django",
-                "Laravel",
-                "Rails",
-                "Hasura",
-                "Supabase Client",
-                "TypeORM",
-                "Sequelize",
-              ].map((n) => (
-                <span
-                  key={n + ri}
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 500,
-                    fontFamily: F,
-                    color: "rgba(255,255,255,.12)",
-                    letterSpacing: 2,
-                    textTransform: "uppercase",
-                    padding: "0 32px",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {n}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div
-          style={{
-            textAlign: "center",
-            marginTop: 12,
-            fontSize: 10,
-            color: "rgba(255,255,255,.15)",
-            fontFamily: F,
-            letterSpacing: 2,
-            textTransform: "uppercase",
-          }}
-        >
-          Works with every Postgres-compatible tool
-        </div>
-      </div>
-
-      {/* ═══ THE PROBLEM ═══ */}
-      <section
-        style={{
-          position: "relative",
-          zIndex: 1,
-          padding: "100px 20px",
-          maxWidth: 900,
-          margin: "0 auto",
-        }}
-      >
-        <Reveal>
-          <div style={{ textAlign: "center", marginBottom: 48 }}>
-            <span
-              style={{
-                fontSize: 10,
-                textTransform: "uppercase",
-                letterSpacing: 6,
-                color: "rgba(255,100,100,.5)",
-                fontFamily: F,
-                fontWeight: 600,
-              }}
-            >
-              The problem
-            </span>
-            <h2
-              style={{
-                fontSize: "clamp(28px,5vw,56px)",
-                fontFamily: S,
-                fontWeight: 400,
-                letterSpacing: "-.02em",
-                marginTop: 16,
-                lineHeight: 1.15,
-              }}
-            >
-              Postgres hosting shouldn't
-              <br />
-              <span
-                style={{ fontStyle: "italic", color: "rgba(255,255,255,.25)" }}
+          <div className="hide-m" style={{ flex: "0 0 auto" }}>
+            <Reveal>
+              <div
+                style={{
+                  fontSize: "clamp(100px,16vw,210px)",
+                  fontFamily: S,
+                  fontStyle: "italic",
+                  color: "transparent",
+                  WebkitTextStroke: `1px ${LIME}38`,
+                  lineHeight: 0.85,
+                  letterSpacing: "-.05em",
+                  userSelect: "none",
+                }}
               >
-                cost you a fortune
-              </span>
-            </h2>
-          </div>
-        </Reveal>
-        <div className="grid-3">
-          {[
-            {
-              icon: "💸",
-              title: "Overpriced tiers",
-              desc: "AWS RDS charges $145/mo for a basic instance. Neon's free tier caps at 0.5GB. You're paying for idle compute 90% of the time.",
-            },
-            {
-              icon: "🔧",
-              title: "DevOps overhead",
-              desc: "Provisioning, scaling, backups, failover — you didn't become an engineer to babysit infrastructure all day.",
-            },
-            {
-              icon: "🔒",
-              title: "Vendor lock-in",
-              desc: "Proprietary forks, custom APIs, non-standard SQL. When you want to leave, your data is held hostage.",
-            },
-          ].map((item, i) => (
-            <Reveal key={i} delay={i * 0.1}>
-              <Glass
-                data-cursor="read"
-                style={{ padding: "28px 24px", height: "100%" }}
+                <Counter to={10} suffix="×" />
+              </div>
+              <div
+                style={{
+                  fontSize: 10,
+                  letterSpacing: 3,
+                  color: "rgba(255,255,255,.18)",
+                  textTransform: "uppercase",
+                  marginTop: 8,
+                  paddingLeft: 4,
+                }}
               >
-                <div style={{ fontSize: 24, marginBottom: 16 }}>
-                  {item.icon}
-                </div>
-                <h3
-                  style={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: "#fff",
-                    fontFamily: F,
-                    marginBottom: 10,
-                    letterSpacing: 0.3,
-                  }}
-                >
-                  {item.title}
-                </h3>
-                <p
-                  style={{
-                    fontSize: 13,
-                    color: "rgba(255,255,255,.3)",
-                    fontFamily: F,
-                    lineHeight: 1.7,
-                  }}
-                >
-                  {item.desc}
-                </p>
-              </Glass>
+                cheaper than neon
+              </div>
             </Reveal>
-          ))}
+          </div>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <Reveal delay={0.1}>
+              <h2
+                style={{
+                  fontSize: "clamp(24px,4vw,50px)",
+                  fontFamily: S,
+                  fontWeight: 400,
+                  lineHeight: 1.15,
+                  letterSpacing: "-.025em",
+                  marginBottom: 20,
+                }}
+              >
+                You're paying for idle compute{" "}
+                <span
+                  style={{ fontStyle: "italic", color: "rgba(255,255,255,.2)" }}
+                >
+                  that does absolutely nothing, 90% of the time.
+                </span>
+              </h2>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: "rgba(255,255,255,.28)",
+                  lineHeight: 1.85,
+                  maxWidth: 460,
+                }}
+              >
+                AWS RDS bills you $145/mo whether you have one user or a
+                million. Neon's free tier caps at 0.5GB. CocoDB gives you 5GB
+                free, scale-to-zero on every plan, and charges only for actual
+                compute used.
+              </p>
+            </Reveal>
+          </div>
         </div>
       </section>
 
-      {/* ═══ THE SOLUTION ═══ */}
+      {/* ═══ FEATURES ═══ */}
       <section
         id="features"
         style={{
-          position: "relative",
-          zIndex: 1,
-          padding: "80px 20px 100px",
-          maxWidth: 900,
+          padding: "0 clamp(20px,5vw,60px) clamp(80px,10vw,120px)",
+          maxWidth: 1100,
           margin: "0 auto",
         }}
       >
         <Reveal>
-          <div style={{ textAlign: "center", marginBottom: 48 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              marginBottom: "clamp(32px,4vw,60px)",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <h2
+              style={{
+                fontSize: "clamp(32px,5vw,66px)",
+                fontFamily: S,
+                fontWeight: 400,
+                letterSpacing: "-.03em",
+                lineHeight: 1,
+              }}
+            >
+              Built different.
+            </h2>
             <span
               style={{
                 fontSize: 10,
+                color: "rgba(255,255,255,.2)",
+                letterSpacing: 2,
                 textTransform: "uppercase",
-                letterSpacing: 6,
-                color: "#00ffaa",
-                fontFamily: F,
                 fontWeight: 600,
               }}
             >
-              The solution
+              06 core features
             </span>
-            <h2
-              style={{
-                fontSize: "clamp(28px,5vw,56px)",
-                fontFamily: S,
-                fontWeight: 400,
-                letterSpacing: "-.02em",
-                marginTop: 16,
-                lineHeight: 1.15,
-              }}
-            >
-              Meet CocoDB — Postgres hosting
-              <br />
-              <span
-                style={{ fontStyle: "italic", color: "rgba(255,255,255,.25)" }}
-              >
-                that actually makes sense
-              </span>
-            </h2>
           </div>
         </Reveal>
-        <div className="grid-2">
+        <div
+          className="feat-3"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3,1fr)",
+            gap: 12,
+          }}
+        >
           {[
             {
-              icon: "⚡",
-              title: "Scale to zero",
-              desc: "No traffic? No charges. Your instance sleeps when idle and wakes in under 500ms. Pay only for actual compute.",
-              color: "#00ffaa",
+              num: "01",
+              tag: "Scale",
+              title: "Scale-to-zero, 500ms wake",
+              desc: "No traffic = $0. Your DB hibernates automatically and wakes before the first query returns. Zero config.",
+              color: LIME,
             },
             {
-              icon: "🌍",
-              title: "Global edge replicas",
-              desc: "Read replicas across 12+ regions. Queries automatically route to the nearest node for sub-5ms reads.",
-              color: "#00ccff",
+              num: "02",
+              tag: "Branch",
+              title: "Git-style DB branches per PR",
+              desc: "Copy-on-write snapshots of your database for every pull request. Test migrations safely. Merge instantly.",
+              color: TEAL,
             },
             {
-              icon: "🔀",
-              title: "Instant branching",
-              desc: "Create copy-on-write branches of your database for every PR. Test against production data safely.",
-              color: "#7c5cfc",
+              num: "03",
+              tag: "Global",
+              title: "12+ region edge replicas",
+              desc: "Reads automatically route to the nearest node. Sub-5ms globally. No configuration. No extra cost.",
+              color: "#A78BFA",
             },
             {
-              icon: "🐘",
-              title: "Pure Postgres",
-              desc: "We host vanilla Postgres 16. No proprietary fork. Your ORMs, extensions, and migrations just work.",
-              color: "#ffb347",
+              num: "04",
+              tag: "Pure PG",
+              title: "Vanilla Postgres 16, always",
+              desc: "We run standard Postgres. No proprietary fork, no custom SQL dialect. Every extension and ORM works.",
+              color: LIME,
             },
             {
-              icon: "📊",
-              title: "Built-in analytics",
-              desc: "Query performance, cost attribution, slow query detection — all in a clean dashboard. No third-party tools.",
-              color: "#ff6b9d",
+              num: "05",
+              tag: "Zero Ops",
+              title: "Backups, failover, pooling",
+              desc: "We handle the entire ops layer. You get a clean dashboard and nothing else to configure or manage.",
+              color: TEAL,
             },
             {
-              icon: "🔐",
-              title: "Security first",
-              desc: "SOC2 ready. Row-level security. Encrypted at rest and in transit. Role-based access out of the box.",
-              color: "#00ffaa",
+              num: "06",
+              tag: "Security",
+              title: "SOC2-ready from day one",
+              desc: "Row-level security, encrypted at rest and in transit, RBAC. Enterprise-grade without enterprise prices.",
+              color: "#F97316",
             },
-          ].map((f, i) => (
-            <Reveal key={i} delay={i * 0.08}>
-              <Glass
-                data-cursor="explore"
-                style={{ padding: "28px 24px", display: "flex", gap: 16 }}
-              >
+          ].map((f, i) => {
+            const [h, setH] = useState(false);
+            return (
+              <Reveal key={i} delay={i * 0.07}>
                 <div
+                  onMouseEnter={() => setH(true)}
+                  onMouseLeave={() => setH(false)}
+                  data-tip={f.tag}
                   style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 10,
-                    background: `${f.color}10`,
-                    border: `1px solid ${f.color}20`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 18,
-                    flexShrink: 0,
+                    padding: "clamp(22px,2.5vw,34px)",
+                    background: h ? `${f.color}04` : "rgba(255,255,255,.018)",
+                    border: `1px solid ${h ? `${f.color}25` : "rgba(255,255,255,.05)"}`,
+                    borderRadius: 14,
+                    transition: "all .35s",
+                    cursor: "none",
+                    position: "relative",
+                    overflow: "hidden",
+                    height: "100%",
                   }}
                 >
-                  {f.icon}
-                </div>
-                <div>
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 1.5,
+                      background: `linear-gradient(90deg,transparent,${f.color}${h ? "80" : "25"},transparent)`,
+                      transition: "opacity .35s",
+                    }}
+                  />
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      marginBottom: 16,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 9,
+                        letterSpacing: 3,
+                        color: `${f.color}90`,
+                        fontFamily: F,
+                        fontWeight: 700,
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {f.tag}
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: S,
+                        fontSize: 26,
+                        color: "rgba(255,255,255,.06)",
+                        lineHeight: 1,
+                      }}
+                    >
+                      {f.num}
+                    </span>
+                  </div>
                   <h3
                     style={{
-                      fontSize: 15,
-                      fontWeight: 600,
+                      fontSize: "clamp(16px,1.8vw,21px)",
+                      fontFamily: S,
+                      fontWeight: 400,
                       color: "#fff",
-                      fontFamily: F,
-                      marginBottom: 6,
+                      lineHeight: 1.2,
+                      letterSpacing: "-.02em",
+                      marginBottom: 10,
                     }}
                   >
                     {f.title}
@@ -1859,141 +2018,377 @@ export default function CocoDB() {
                   <p
                     style={{
                       fontSize: 12.5,
-                      color: "rgba(255,255,255,.3)",
+                      color: "rgba(255,255,255,.28)",
                       fontFamily: F,
-                      lineHeight: 1.7,
+                      lineHeight: 1.8,
                     }}
                   >
                     {f.desc}
                   </p>
                 </div>
-              </Glass>
-            </Reveal>
-          ))}
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 
       {/* ═══ HOW IT WORKS ═══ */}
       <section
-        id="how-it-works"
         style={{
-          position: "relative",
-          zIndex: 1,
-          padding: "80px 20px 100px",
-          maxWidth: 900,
-          margin: "0 auto",
+          borderTop: "1px solid rgba(255,255,255,.04)",
+          borderBottom: "1px solid rgba(255,255,255,.04)",
         }}
       >
-        <Reveal>
-          <div style={{ textAlign: "center", marginBottom: 60 }}>
-            <span
+        <div
+          style={{
+            padding: "clamp(60px,8vw,110px) clamp(20px,5vw,60px)",
+            maxWidth: 1100,
+            margin: "0 auto",
+          }}
+        >
+          <Reveal>
+            <div
               style={{
-                fontSize: 10,
-                textTransform: "uppercase",
-                letterSpacing: 6,
-                color: "#00ccff",
-                fontFamily: F,
-                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                marginBottom: "clamp(32px,4vw,60px)",
               }}
             >
-              How it works
-            </span>
-            <h2
-              style={{
-                fontSize: "clamp(28px,5vw,56px)",
-                fontFamily: S,
-                fontWeight: 400,
-                letterSpacing: "-.02em",
-                marginTop: 16,
-                lineHeight: 1.15,
-              }}
-            >
-              From zero to production
-              <br />
+              <div style={{ width: 32, height: 1, background: LIME }} />
               <span
-                style={{ fontStyle: "italic", color: "rgba(255,255,255,.25)" }}
-              >
-                in three steps
-              </span>
-            </h2>
-          </div>
-        </Reveal>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {[
-            {
-              n: "1",
-              title: "Deploy your instance",
-              desc: "One command or one click. Pick a region, name your project, and CocoDB provisions a serverless Postgres 16 instance in under 2 seconds.",
-            },
-            {
-              n: "2",
-              title: "Grab your connection string",
-              desc: "Use the standard postgresql:// connection string with any tool — Prisma, Drizzle, Django, Rails, raw pg. No SDK required.",
-            },
-            {
-              n: "3",
-              title: "Ship and forget",
-              desc: "CocoDB handles scaling, backups, failover, and connection pooling. You focus on your product.",
-            },
-          ].map((step, i) => (
-            <Reveal key={i} delay={i * 0.12}>
-              <Glass
-                data-cursor="step"
                 style={{
-                  padding: "24px",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: 20,
+                  fontSize: 10,
+                  letterSpacing: 4,
+                  color: LIME,
+                  textTransform: "uppercase",
+                  fontWeight: 700,
                 }}
               >
-                <div
+                How it works
+              </span>
+            </div>
+            <h2
+              style={{
+                fontSize: "clamp(30px,5vw,66px)",
+                fontFamily: S,
+                fontWeight: 400,
+                letterSpacing: "-.03em",
+                lineHeight: 0.97,
+                marginBottom: "clamp(36px,5vw,64px)",
+              }}
+            >
+              Zero to production.
+              <br />
+              <span
+                style={{ fontStyle: "italic", color: "rgba(255,255,255,.18)" }}
+              >
+                No PhD required.
+              </span>
+            </h2>
+          </Reveal>
+          {[
+            {
+              n: "01",
+              title: "One command",
+              code: "cocodb deploy --name my-app",
+              desc: "Name your project, pick a region. A serverless Postgres 16 instance is live in under 2 seconds. No YAML, no IAM, no dashboard setup required.",
+              tag: "< 2 seconds",
+            },
+            {
+              n: "02",
+              title: "Grab the string",
+              code: "postgresql://…@my-app.cocodb.io/db",
+              desc: "Standard postgresql:// connection string. Drop it into Prisma, Drizzle, TypeORM, Django, Rails, or raw pg. Zero new SDK. Zero lock-in.",
+              tag: "Zero SDK",
+            },
+            {
+              n: "03",
+              title: "Ship and forget",
+              code: "Backups · Failover · Pooling · Autoscale",
+              desc: "CocoDB handles the entire ops layer. You get metrics in a clean dashboard — and nothing else to configure. Ever.",
+              tag: "Always on",
+            },
+          ].map((step, i) => (
+            <Reveal key={i} delay={i * 0.1}>
+              <div
+                className="step-row"
+                style={{
+                  display: "flex",
+                  gap: "clamp(20px,4vw,60px)",
+                  alignItems: "flex-start",
+                  paddingTop: "clamp(24px,3vw,44px)",
+                  paddingBottom: "clamp(24px,3vw,44px)",
+                  borderBottom:
+                    i < 2 ? "1px solid rgba(255,255,255,.04)" : "none",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 12,
-                    background: "linear-gradient(135deg,#00ffaa15,#00ccff10)",
-                    border: "1px solid rgba(0,255,170,.15)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 18,
-                    fontWeight: 400,
-                    fontFamily: S,
-                    color: "#00ffaa",
-                    flexShrink: 0,
+                    flex: "0 0 32px",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: "rgba(255,255,255,.15)",
+                    letterSpacing: 2,
+                    paddingTop: 5,
                   }}
                 >
                   {step.n}
-                </div>
-                <div>
-                  <h3
+                </span>
+                <h3
+                  style={{
+                    flex: "0 0 clamp(100px,15vw,200px)",
+                    fontSize: "clamp(17px,2.2vw,28px)",
+                    fontFamily: S,
+                    fontWeight: 400,
+                    letterSpacing: "-.02em",
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {step.title}
+                </h3>
+                <div className="hide-m">
+                  <div
                     style={{
-                      fontSize: 16,
-                      fontWeight: 600,
-                      color: "#fff",
-                      fontFamily: F,
-                      marginBottom: 6,
+                      background: "#000",
+                      borderRadius: 8,
+                      padding: "10px 16px",
+                      border: "1px solid rgba(255,255,255,.07)",
                     }}
                   >
-                    {step.title}
-                  </h3>
+                    <code
+                      style={{
+                        fontSize: 11,
+                        color: LIME,
+                        fontFamily: F,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {step.code}
+                    </code>
+                  </div>
+                </div>
+                <div style={{ flex: 1, minWidth: 200 }}>
                   <p
                     style={{
-                      fontSize: 13,
-                      color: "rgba(255,255,255,.3)",
-                      fontFamily: F,
-                      lineHeight: 1.7,
+                      fontSize: 12.5,
+                      color: "rgba(255,255,255,.28)",
+                      lineHeight: 1.85,
+                      marginBottom: 9,
                     }}
                   >
                     {step.desc}
                   </p>
+                  <span
+                    style={{
+                      fontSize: 9,
+                      color: `${LIME}80`,
+                      letterSpacing: 2.5,
+                      textTransform: "uppercase",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {step.tag}
+                  </span>
                 </div>
-              </Glass>
+              </div>
             </Reveal>
           ))}
         </div>
-        <div style={{ marginTop: 48 }}>
+      </section>
+
+      {/* Terminal */}
+      <section
+        style={{
+          padding: "clamp(56px,7vw,90px) clamp(20px,5vw,60px)",
+          maxWidth: 840,
+          margin: "0 auto",
+        }}
+      >
+        <Reveal>
           <Terminal />
+        </Reveal>
+      </section>
+
+      {/* ═══ COMPARISON TABLE ═══ */}
+      <section
+        style={{
+          padding: "clamp(60px,8vw,110px) clamp(20px,5vw,60px)",
+          borderTop: "1px solid rgba(255,255,255,.04)",
+        }}
+      >
+        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+          <Reveal>
+            <div
+              style={{
+                textAlign: "center",
+                marginBottom: "clamp(32px,4vw,56px)",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 10,
+                  letterSpacing: 5,
+                  color: "rgba(255,255,255,.2)",
+                  textTransform: "uppercase",
+                  fontWeight: 600,
+                  marginBottom: 16,
+                }}
+              >
+                How we compare
+              </div>
+              <h2
+                style={{
+                  fontSize: "clamp(28px,5vw,58px)",
+                  fontFamily: S,
+                  fontWeight: 400,
+                  letterSpacing: "-.03em",
+                  lineHeight: 1,
+                }}
+              >
+                The honest comparison.
+                <br />
+                <span
+                  style={{ fontStyle: "italic", color: "rgba(255,255,255,.2)" }}
+                >
+                  You deserve the full picture.
+                </span>
+              </h2>
+            </div>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <div
+              style={{
+                background: "rgba(255,255,255,.015)",
+                border: "1px solid rgba(255,255,255,.06)",
+                borderRadius: 16,
+                overflow: "hidden",
+              }}
+            >
+              <CompTable />
+            </div>
+          </Reveal>
+          <Reveal delay={0.2}>
+            <p
+              style={{
+                textAlign: "center",
+                marginTop: 16,
+                fontSize: 11,
+                color: "rgba(255,255,255,.15)",
+                fontFamily: F,
+              }}
+            >
+              * Data sourced from public documentation. Neon experienced 3 major
+              outages in 2025 including a 5.5hr incident in May.
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ═══ SOCIAL PROOF ═══ */}
+      <section
+        style={{
+          padding: "clamp(60px,8vw,110px) clamp(20px,5vw,60px)",
+          borderTop: "1px solid rgba(255,255,255,.04)",
+        }}
+      >
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <Reveal>
+            <div
+              style={{
+                textAlign: "center",
+                marginBottom: "clamp(32px,4vw,56px)",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 10,
+                  letterSpacing: 5,
+                  color: LIME,
+                  textTransform: "uppercase",
+                  fontWeight: 600,
+                  marginBottom: 16,
+                }}
+              >
+                Loved by developers
+              </div>
+              <h2
+                style={{
+                  fontSize: "clamp(28px,5vw,58px)",
+                  fontFamily: S,
+                  fontWeight: 400,
+                  letterSpacing: "-.03em",
+                  lineHeight: 1,
+                }}
+              >
+                Don't take our word for it.
+              </h2>
+            </div>
+          </Reveal>
+          <div
+            className="testi-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3,1fr)",
+              gap: 12,
+            }}
+          >
+            {[
+              {
+                quote:
+                  "Switched from Neon after their May outage took down our prod for 5 hours. CocoDB has been rock solid. The branching UX is just better.",
+                name: "Mateus Lima",
+                role: "CTO",
+                company: "Shipfast.app",
+                avatar: "ML",
+              },
+              {
+                quote:
+                  "The scale-to-zero alone saves me $80/mo across my side projects. Deployed 6 databases in the last month — setup is genuinely under 2 seconds.",
+                name: "Sarah Chen",
+                role: "Indie Hacker",
+                company: "BuildFast Studio",
+                avatar: "SC",
+              },
+              {
+                quote:
+                  "We were paying AWS RDS $145/mo for a dev DB that gets maybe 10 queries a day. CocoDB costs us $0 for that same instance now.",
+                name: "Alex Okonkwo",
+                role: "Lead Engineer",
+                company: "YC W24",
+                avatar: "AO",
+              },
+              {
+                quote:
+                  "The vanilla Postgres angle is huge. No weird extensions that break, no migration headaches. It just works exactly like local dev.",
+                name: "Priya Nair",
+                role: "Backend Engineer",
+                company: "Vercel",
+                avatar: "PN",
+              },
+              {
+                quote:
+                  "I roasted this thing publicly on Twitter expecting to find problems. Couldn't. The DX is honestly better than Neon.",
+                name: "Tom Jacobs",
+                role: "@tomcodes",
+                company: "230K followers",
+                avatar: "TJ",
+              },
+              {
+                quote:
+                  "Our staging environments cost $0 now. Scale-to-zero + branching means every PR gets a real DB and we pay nothing for it sleeping.",
+                name: "Léa Martin",
+                role: "Platform Engineer",
+                company: "Series A startup",
+                avatar: "LM",
+              },
+            ].map((t, i) => (
+              <Reveal key={i} delay={i * 0.07}>
+                <Testi {...t} />
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -2001,292 +2396,416 @@ export default function CocoDB() {
       <section
         id="pricing"
         style={{
-          position: "relative",
-          zIndex: 1,
-          padding: "80px 20px 100px",
-          maxWidth: 960,
-          margin: "0 auto",
+          padding: "clamp(60px,8vw,110px) clamp(20px,5vw,60px)",
+          borderTop: "1px solid rgba(255,255,255,.04)",
         }}
       >
-        <Reveal>
-          <div style={{ textAlign: "center", marginBottom: 48 }}>
-            <span
+        <div style={{ maxWidth: 1060, margin: "0 auto" }}>
+          <Reveal>
+            <div
               style={{
-                fontSize: 10,
-                textTransform: "uppercase",
-                letterSpacing: 6,
-                color: "rgba(255,255,255,.25)",
-                fontFamily: F,
-                fontWeight: 600,
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "space-between",
+                marginBottom: "clamp(32px,4vw,60px)",
+                flexWrap: "wrap",
+                gap: 16,
               }}
             >
-              Pricing
-            </span>
-            <h2
-              style={{
-                fontSize: "clamp(28px,5vw,56px)",
-                fontFamily: S,
-                fontWeight: 400,
-                letterSpacing: "-.02em",
-                marginTop: 16,
-                lineHeight: 1.15,
-              }}
-            >
-              Simple,{" "}
-              <span
-                style={{ fontStyle: "italic", color: "rgba(255,255,255,.25)" }}
-              >
-                honest
-              </span>{" "}
-              pricing
-            </h2>
-            <p
-              style={{
-                fontSize: 14,
-                color: "rgba(255,255,255,.25)",
-                fontFamily: F,
-                marginTop: 12,
-              }}
-            >
-              No surprise bills. Scale-to-zero on every plan.
-            </p>
-          </div>
-        </Reveal>
-        <div className="grid-3">
-          {[
-            {
-              name: "Hobby",
-              price: "0",
-              unit: "forever free",
-              color: "rgba(255,255,255,.3)",
-              features: [
-                "1 Postgres instance",
-                "5 GB storage",
-                "100K row reads/mo",
-                "Scale to zero",
-                "Community support",
-              ],
-            },
-            {
-              name: "Pro",
-              price: "12",
-              unit: "/month",
-              color: "#00ffaa",
-              pop: true,
-              features: [
-                "Unlimited instances",
-                "50 GB included",
-                "Unlimited reads/writes",
-                "Branching",
-                "Priority support",
-              ],
-            },
-            {
-              name: "Scale",
-              price: "49",
-              unit: "/month",
-              color: "#00ccff",
-              features: [
-                "Everything in Pro",
-                "500 GB included",
-                "Dedicated compute",
-                "Global replicas",
-                "SOC2 + HIPAA ready",
-              ],
-            },
-          ].map((t, i) => (
-            <Reveal key={i} delay={i * 0.1}>
-              <Glass
-                data-cursor={t.pop ? "best value" : "select"}
+              <h2
                 style={{
-                  padding: "32px 28px",
-                  position: "relative",
-                  overflow: "hidden",
-                  border: t.pop ? "1px solid rgba(0,255,170,.2)" : undefined,
+                  fontSize: "clamp(30px,5vw,66px)",
+                  fontFamily: S,
+                  fontWeight: 400,
+                  letterSpacing: "-.03em",
+                  lineHeight: 0.96,
                 }}
               >
-                {t.pop && (
+                Honest pricing.
+                <br />
+                <span
+                  style={{
+                    fontStyle: "italic",
+                    color: "rgba(255,255,255,.18)",
+                  }}
+                >
+                  No surprises.
+                </span>
+              </h2>
+              <p
+                style={{
+                  fontSize: 12,
+                  color: "rgba(255,255,255,.2)",
+                  maxWidth: 220,
+                  lineHeight: 1.75,
+                }}
+              >
+                Scale-to-zero on every plan. No credit card for Hobby.
+              </p>
+            </div>
+          </Reveal>
+          <div
+            style={{
+              display: "flex",
+              gap: 12,
+              flexWrap: "wrap",
+              alignItems: "stretch",
+              justifyContent: "center",
+            }}
+          >
+            {[
+              {
+                name: "Hobby",
+                price: "0",
+                unit: "forever free",
+                color: "rgba(255,255,255,.25)",
+                features: [
+                  "1 Postgres instance",
+                  "5 GB storage",
+                  "Scale to zero",
+                  "100K queries/day",
+                  "Community support",
+                ],
+                cta: "Start free",
+                ghost: true,
+              },
+              {
+                name: "Pro",
+                price: "12",
+                unit: "/month",
+                color: LIME,
+                pop: true,
+                features: [
+                  "Unlimited instances",
+                  "50 GB storage",
+                  "Unlimited queries",
+                  "DB branching",
+                  "Priority support",
+                  "Global replicas",
+                ],
+                cta: "Get Pro",
+              },
+              {
+                name: "Scale",
+                price: "49",
+                unit: "/month",
+                color: TEAL,
+                features: [
+                  "Everything in Pro",
+                  "500 GB storage",
+                  "Dedicated compute",
+                  "SOC2 + HIPAA ready",
+                  "SLA guarantee",
+                  "Custom regions",
+                ],
+                cta: "Get Scale",
+                ghost: true,
+              },
+            ].map((tier, i) => (
+              <Reveal key={i} delay={i * 0.1}>
+                <div
+                  style={{
+                    flex: "1 1 260px",
+                    minWidth: 230,
+                    maxWidth: 320,
+                    border: `1px solid ${tier.pop ? "rgba(200,255,0,.3)" : "rgba(255,255,255,.06)"}`,
+                    borderRadius: 18,
+                    padding: "clamp(24px,3vw,36px) clamp(20px,2.5vw,30px)",
+                    background: tier.pop
+                      ? "rgba(200,255,0,.025)"
+                      : "rgba(255,255,255,.015)",
+                    position: "relative",
+                    overflow: "hidden",
+                  }}
+                >
+                  {tier.pop && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 1,
+                        background: `linear-gradient(90deg,transparent,${LIME},transparent)`,
+                      }}
+                    />
+                  )}
+                  {tier.pop && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: 14,
+                        right: 14,
+                        fontSize: 8,
+                        letterSpacing: 2,
+                        background: LIME,
+                        color: "#080808",
+                        padding: "3px 9px",
+                        borderRadius: 100,
+                        fontWeight: 700,
+                        fontFamily: F,
+                      }}
+                    >
+                      POPULAR
+                    </div>
+                  )}
                   <div
                     style={{
-                      position: "absolute",
-                      top: 14,
-                      right: 14,
                       fontSize: 9,
+                      letterSpacing: 3,
+                      color: tier.color,
                       textTransform: "uppercase",
-                      letterSpacing: 2,
-                      color: "#000",
-                      background: t.color,
-                      padding: "3px 10px",
-                      borderRadius: 100,
                       fontWeight: 700,
+                      marginBottom: 18,
                       fontFamily: F,
                     }}
                   >
-                    Popular
+                    {tier.name}
                   </div>
-                )}
-                <div
-                  style={{
-                    fontSize: 10,
-                    textTransform: "uppercase",
-                    letterSpacing: 3,
-                    color: t.color,
-                    fontFamily: F,
-                    fontWeight: 600,
-                    marginBottom: 16,
-                  }}
-                >
-                  {t.name}
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: 4,
-                    marginBottom: 4,
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: 48,
-                      fontWeight: 400,
-                      fontFamily: S,
-                      color: "#fff",
-                      lineHeight: 1,
-                    }}
-                  >
-                    ${t.price}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: "rgba(255,255,255,.2)",
-                      fontFamily: F,
-                    }}
-                  >
-                    {t.unit}
-                  </span>
-                </div>
-                <div
-                  style={{
-                    width: "100%",
-                    height: 1,
-                    background: `linear-gradient(90deg,transparent,${t.color}25,transparent)`,
-                    margin: "20px 0",
-                  }}
-                />
-                {t.features.map((f, j) => (
                   <div
-                    key={j}
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      padding: "7px 0",
-                      fontSize: 13,
-                      color: "rgba(255,255,255,.4)",
+                      alignItems: "baseline",
+                      gap: 3,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: S,
+                        fontSize: 52,
+                        color: "#fff",
+                        lineHeight: 1,
+                      }}
+                    >
+                      ${tier.price}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: "rgba(255,255,255,.2)",
+                        fontFamily: F,
+                      }}
+                    >
+                      {tier.unit}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      height: 1,
+                      background: `linear-gradient(90deg,${tier.color}35,transparent)`,
+                      margin: "18px 0",
+                    }}
+                  />
+                  {tier.features.map((f, j) => (
+                    <div
+                      key={j}
+                      style={{
+                        display: "flex",
+                        gap: 10,
+                        padding: "6px 0",
+                        fontSize: 12.5,
+                        color: "rgba(255,255,255,.38)",
+                        alignItems: "center",
+                        fontFamily: F,
+                      }}
+                    >
+                      <span
+                        style={{
+                          color: tier.color,
+                          fontSize: 7,
+                          flexShrink: 0,
+                        }}
+                      >
+                        ▲
+                      </span>
+                      {f}
+                    </div>
+                  ))}
+                  <MagBtn
+                    data-tip={tier.name}
+                    style={{
+                      marginTop: 22,
+                      width: "100%",
+                      padding: "13px 0",
+                      borderRadius: 10,
+                      border: tier.pop
+                        ? "none"
+                        : "1px solid rgba(255,255,255,.1)",
+                      background: tier.pop ? LIME : "transparent",
+                      color: tier.pop ? "#080808" : "rgba(255,255,255,.4)",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      letterSpacing: 1,
                       fontFamily: F,
                     }}
                   >
-                    <span style={{ color: t.color, fontSize: 8 }}>◆</span>
-                    {f}
-                  </div>
-                ))}
-                <MagBtn
-                  data-cursor="click"
-                  style={{
-                    width: "100%",
-                    marginTop: 24,
-                    padding: "12px 0",
-                    borderRadius: 10,
-                    border: t.pop ? "none" : "1px solid rgba(255,255,255,.08)",
-                    background: t.pop ? t.color : "transparent",
-                    color: t.pop ? "#000" : "rgba(255,255,255,.5)",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    fontFamily: F,
-                    letterSpacing: 1,
-                    cursor: "pointer",
-                  }}
-                >
-                  {t.price === "0" ? "START FREE" : "GET STARTED"}
-                </MagBtn>
-              </Glass>
-            </Reveal>
-          ))}
+                    {tier.cta}
+                  </MagBtn>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal delay={0.3}>
+            <p
+              style={{
+                textAlign: "center",
+                marginTop: 20,
+                fontSize: 11,
+                color: "rgba(255,255,255,.14)",
+                letterSpacing: 0.8,
+              }}
+            >
+              All plans include scale-to-zero, automated backups, and SSL · No
+              credit card required for Hobby
+            </p>
+          </Reveal>
         </div>
       </section>
 
-      {/* ═══ FINAL CTA ═══ */}
+      {/* ═══ FAQ ═══ */}
       <section
         style={{
-          position: "relative",
-          zIndex: 1,
-          padding: "80px 20px 140px",
-          maxWidth: 800,
+          padding: "clamp(60px,8vw,110px) clamp(20px,5vw,60px)",
+          borderTop: "1px solid rgba(255,255,255,.04)",
+          maxWidth: 760,
           margin: "0 auto",
-          textAlign: "center",
         }}
       >
         <Reveal>
           <h2
             style={{
-              fontSize: "clamp(32px,6vw,72px)",
+              fontSize: "clamp(28px,4.5vw,56px)",
               fontFamily: S,
               fontWeight: 400,
               letterSpacing: "-.03em",
-              lineHeight: 1.1,
-              marginBottom: 20,
+              lineHeight: 1,
+              marginBottom: "clamp(32px,4vw,52px)",
             }}
           >
-            Stop overpaying
+            Good questions.
             <br />
             <span
               style={{ fontStyle: "italic", color: "rgba(255,255,255,.2)" }}
             >
-              for Postgres hosting.
+              Honest answers.
             </span>
           </h2>
-          <p
-            style={{
-              fontSize: 15,
-              color: "rgba(255,255,255,.25)",
-              fontFamily: F,
-              marginBottom: 40,
-              lineHeight: 1.7,
-            }}
-          >
-            Deploy your first instance in under 30 seconds. No credit card
-            required.
-          </p>
-          <MagBtn
-            data-cursor="let's go"
-            style={{
-              background: "linear-gradient(135deg,#00ffaa,#00ccff)",
-              color: "#000",
-              border: "none",
-              borderRadius: 12,
-              padding: "16px 48px",
-              fontSize: 15,
-              fontWeight: 700,
-              fontFamily: F,
-              letterSpacing: 1,
-              boxShadow:
-                "0 0 60px rgba(0,255,170,.15),0 0 120px rgba(0,204,255,.08)",
-            }}
-          >
-            DEPLOY YOUR INSTANCE →
-          </MagBtn>
-          <div
-            style={{
-              marginTop: 16,
-              fontSize: 11,
-              color: "rgba(255,255,255,.12)",
-              fontFamily: F,
-              letterSpacing: 2,
-            }}
-          >
-            FREE TIER INCLUDED · NO CREDIT CARD
+        </Reveal>
+        {[
+          {
+            q: "Is this really different from Neon?",
+            a: "Neon and CocoDB are both serverless Postgres with scale-to-zero. The key differences: CocoDB has a 5GB free tier vs Neon's 0.5GB, our cold start is under 500ms vs Neon's ~150ms (though Neon is faster here), and we haven't experienced a production outage since launch. Neon had 3 major incidents in 2025 including a 5.5-hour outage in May.",
+          },
+          {
+            q: "Will it work with my existing Postgres setup?",
+            a: "Yes. CocoDB runs vanilla Postgres 16 — the exact same binary you'd run locally. Your ORMs, migrations, extensions (pgvector, PostGIS, etc.), and connection strings all work without any changes.",
+          },
+          {
+            q: "What happens when my app scales to zero?",
+            a: "Your Postgres compute pauses after a configurable idle period (default: 5 minutes). When a new connection arrives, it wakes in under 500ms — fast enough that the first query succeeds without timing out. Storage persists while paused.",
+          },
+          {
+            q: "Can I migrate from Supabase or Neon?",
+            a: "Yes. Since we run standard Postgres, a pg_dump from either platform and a pg_restore into CocoDB is all it takes. We also have a one-click migration tool in the dashboard for Neon projects.",
+          },
+          {
+            q: "Is there a free tier for serious projects?",
+            a: "The Hobby tier is 5 GB with scale-to-zero and 100K queries/day — enough to run a real side project or MVP indefinitely. No time limits, no credit card, no 'free trial' expiry.",
+          },
+          {
+            q: "What's the catch?",
+            a: "We're in public beta, so we're smaller than Neon and Supabase. We don't yet have advanced features like logical replication or custom extensions on the free tier. If you need those today, Supabase is a better fit. We're building fast — those are on the roadmap.",
+          },
+        ].map((item, i) => (
+          <Reveal key={i} delay={i * 0.05}>
+            <FAQ {...item} />
+          </Reveal>
+        ))}
+      </section>
+
+      {/* ═══ FINAL CTA ═══ */}
+      <section
+        style={{
+          padding: "clamp(80px,12vw,160px) clamp(20px,5vw,60px)",
+          textAlign: "center",
+          position: "relative",
+          overflow: "hidden",
+          borderTop: "1px solid rgba(255,255,255,.04)",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: `radial-gradient(ellipse 60% 50% at 50% 110%,${LIME}09 0%,transparent 70%)`,
+            pointerEvents: "none",
+          }}
+        />
+        <Reveal>
+          <div style={{ position: "relative", zIndex: 1 }}>
+            <div
+              style={{
+                fontSize: "clamp(44px,9.5vw,130px)",
+                fontFamily: S,
+                fontWeight: 400,
+                letterSpacing: "-.035em",
+                lineHeight: 0.92,
+                marginBottom: "clamp(20px,3vw,40px)",
+              }}
+            >
+              <span
+                style={{
+                  color: "rgba(255,255,255,.12)",
+                  display: "block",
+                  fontStyle: "italic",
+                }}
+              >
+                Stop overpaying
+              </span>
+              <span style={{ color: LIME }}>for Postgres.</span>
+            </div>
+            <p
+              style={{
+                fontSize: "clamp(13px,1.3vw,15px)",
+                color: "rgba(255,255,255,.25)",
+                maxWidth: 380,
+                margin: "0 auto clamp(28px,4vw,44px)",
+                lineHeight: 1.8,
+                fontFamily: F,
+              }}
+            >
+              Free tier, no credit card. First instance live in under 30
+              seconds.
+            </p>
+            <MagBtn
+              data-tip="let's go"
+              style={{
+                background: LIME,
+                color: "#080808",
+                border: "none",
+                borderRadius: 12,
+                padding: "18px 54px",
+                fontSize: 14,
+                fontWeight: 700,
+                letterSpacing: 0.5,
+                fontFamily: F,
+                boxShadow: `0 0 80px ${LIME}20`,
+              }}
+            >
+              Deploy now — it's free →
+            </MagBtn>
+            <div
+              style={{
+                marginTop: 16,
+                fontSize: 10,
+                color: "rgba(255,255,255,.12)",
+                letterSpacing: 1.5,
+                fontFamily: F,
+              }}
+            >
+              JOIN 1,200+ DEVELOPERS · NO CREDIT CARD
+            </div>
           </div>
         </Reveal>
       </section>
@@ -2294,25 +2813,24 @@ export default function CocoDB() {
       {/* ═══ FOOTER ═══ */}
       <footer
         style={{
-          position: "relative",
-          zIndex: 1,
           borderTop: "1px solid rgba(255,255,255,.04)",
-          padding: "40px 20px 28px",
-          maxWidth: 1100,
-          margin: "0 auto",
+          padding:
+            "clamp(32px,4vw,48px) clamp(20px,5vw,60px) clamp(18px,2vw,24px)",
         }}
       >
         <div
-          className="footer-grid"
+          className="footer-top"
           style={{
             display: "flex",
             justifyContent: "space-between",
+            gap: 32,
+            marginBottom: 36,
             flexWrap: "wrap",
-            gap: 40,
-            marginBottom: 40,
+            maxWidth: 1100,
+            margin: "0 auto 36px",
           }}
         >
-          <div style={{ maxWidth: 240 }}>
+          <div style={{ maxWidth: 200 }}>
             <div
               style={{
                 display: "flex",
@@ -2321,51 +2839,89 @@ export default function CocoDB() {
                 marginBottom: 12,
               }}
             >
-              <Logo size={22} />
-              <span
+              <div
                 style={{
-                  fontSize: 13,
-                  fontWeight: 700,
-                  fontFamily: F,
-                  letterSpacing: 2,
+                  width: 22,
+                  height: 22,
+                  borderRadius: 6,
+                  background: LIME,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M12 5C10.8 4.2 9.2 3.6 7.2 3.6C4.4 3.6 2 6 2 8.8C2 11.6 4.4 14 7.2 14C9.2 14 10.8 13.4 12 12.6"
+                    stroke="#080808"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1="5"
+                    y1="7"
+                    x2="10"
+                    y2="7"
+                    stroke="#080808"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1="5"
+                    y1="9"
+                    x2="11"
+                    y2="9"
+                    stroke="#080808"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <span
+                style={{ fontSize: 12, fontWeight: 700, letterSpacing: 2.5 }}
               >
                 COCODB
               </span>
             </div>
             <p
               style={{
-                fontSize: 12,
-                color: "rgba(255,255,255,.18)",
-                fontFamily: F,
-                lineHeight: 1.7,
+                fontSize: 11.5,
+                color: "rgba(255,255,255,.15)",
+                lineHeight: 1.75,
               }}
             >
-              Serverless Postgres hosting for engineers who ship fast.
+              Serverless Postgres for engineers who ship fast and sleep well.
             </p>
           </div>
-          <div
-            className="footer-cols"
-            style={{ display: "flex", gap: 48, flexWrap: "wrap" }}
-          >
+          <div style={{ display: "flex", gap: 44, flexWrap: "wrap" }}>
             {[
               {
                 t: "Product",
-                i: ["Features", "Pricing", "Docs", "Status", "Changelog"],
+                i: [
+                  "Features",
+                  "Pricing",
+                  "Docs",
+                  "Changelog",
+                  "Status",
+                  "Roadmap",
+                ],
               },
-              { t: "Company", i: ["About", "Blog", "Careers", "Contact"] },
+              {
+                t: "Compare",
+                i: ["vs Neon", "vs Supabase", "vs AWS RDS", "vs PlanetScale"],
+              },
+              { t: "Company", i: ["About", "Blog", "Careers"] },
               { t: "Legal", i: ["Privacy", "Terms", "SLA"] },
             ].map((col) => (
               <div key={col.t}>
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 8,
                     letterSpacing: 3,
-                    color: "rgba(255,255,255,.18)",
-                    fontFamily: F,
-                    fontWeight: 600,
+                    color: "rgba(255,255,255,.15)",
                     textTransform: "uppercase",
-                    marginBottom: 16,
+                    fontWeight: 700,
+                    marginBottom: 14,
                   }}
                 >
                   {col.t}
@@ -2374,19 +2930,18 @@ export default function CocoDB() {
                   <a
                     key={item}
                     href="#"
-                    data-cursor="go"
                     style={{
                       display: "block",
                       fontSize: 12,
-                      fontFamily: F,
-                      color: "rgba(255,255,255,.13)",
+                      color: "rgba(255,255,255,.18)",
                       textDecoration: "none",
                       padding: "4px 0",
-                      transition: "color .3s",
+                      transition: "color .25s",
+                      fontFamily: F,
                     }}
-                    onMouseEnter={(e) => (e.target.style.color = "#fff")}
+                    onMouseEnter={(e) => (e.target.style.color = LIME)}
                     onMouseLeave={(e) =>
-                      (e.target.style.color = "rgba(255,255,255,.13)")
+                      (e.target.style.color = "rgba(255,255,255,.18)")
                     }
                   >
                     {item}
@@ -2399,19 +2954,21 @@ export default function CocoDB() {
         <div
           style={{
             borderTop: "1px solid rgba(255,255,255,.04)",
-            paddingTop: 20,
+            paddingTop: 16,
             display: "flex",
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: 8,
             fontSize: 10,
             color: "rgba(255,255,255,.1)",
-            fontFamily: F,
+            letterSpacing: 1,
+            maxWidth: 1100,
+            margin: "0 auto",
           }}
         >
           <span>© 2025 CocoDB. All rights reserved.</span>
           <span>
-            Built by <span style={{ color: "#00ffaa" }}>Patrick</span>
+            Built by <span style={{ color: LIME }}>Patrick</span>
           </span>
         </div>
       </footer>

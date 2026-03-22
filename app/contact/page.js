@@ -672,7 +672,7 @@ const STYLES = `
     gap: 28px;
     align-items: start;
   }
-  .ct-col { display: flex; flex-direction: column; gap: 0; }
+  .ct-col { disgit config pull.rebase false play: flex; flex-direction: column; gap: 0; }
   .ct-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .ct-pills { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 16px; }
 
