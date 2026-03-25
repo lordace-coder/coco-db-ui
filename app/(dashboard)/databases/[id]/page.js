@@ -1,30 +1,209 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useDatabaseStore } from '@/store';
 import { useAuth } from '@/contexts/AuthContext';
 import { databasesApi } from '@lib/api';
 
+/* ── TOKENS ── */
+const LIME   = '#C8FF00';
+const TEAL   = '#00FFD1';
+const VIOLET = '#A78BFA';
+const ORANGE = '#F97316';
+const RED    = '#EF4444';
+const F      = "'IBM Plex Mono', monospace";
+const S      = "'Instrument Serif', Georgia, serif";
+
+/* ── STATUS ── */
+const STATUS_MAP = {
+  active:       { color: LIME,   label: 'Active',       pulse: true  },
+  paused:       { color: ORANGE, label: 'Paused',       pulse: false },
+  provisioning: { color: TEAL,   label: 'Provisioning', pulse: true  },
+  error:        { color: RED,    label: 'Error',        pulse: false },
+  readonly:     { color: VIOLET, label: 'Read-only',    pulse: false },
+  deleting:     { color: RED,    label: 'Deleting',     pulse: false },
+};
+const getS = (s) => STATUS_MAP[s] || { color: '#6b7280', label: s, pulse: false };
+
+/* ── MICRO COMPONENTS ── */
+
+function StatusDot({ status, size = 6 }) {
+  const { color, pulse } = getS(status);
+  return (
+    <span style={{ position:'relative', display:'inline-flex', alignItems:'center', justifyContent:'center' }}>
+      {pulse && (
+        <span style={{
+          position:'absolute', inset:0, borderRadius:'50%',
+          background:color, opacity:.28,
+          animation:'ping 2.2s cubic-bezier(0,0,.2,1) infinite',
+        }} />
+      )}
+      <span style={{
+        width:size, height:size, borderRadius:'50%',
+        background:color, display:'block',
+        boxShadow:`0 0 8px ${color}99`, flexShrink:0,
+      }} />
+    </span>
+  );
+}
+
+function Bar({ pct, color }) {
+  const c = color || (pct > 82 ? ORANGE : pct > 56 ? TEAL : LIME);
+  return (
+    <div style={{ height:2.5, background:'rgba(255,255,255,.07)', borderRadius:2, overflow:'hidden' }}>
+      <div style={{
+        width:`${Math.min(pct,100)}%`, height:'100%',
+        background:c, borderRadius:2,
+        boxShadow:`0 0 6px ${c}55`,
+        transition:'width 1.3s cubic-bezier(.16,1,.3,1)',
+      }} />
+    </div>
+  );
+}
+
+function Skel({ w='100%', h=14, r=6 }) {
+  return (
+    <div style={{
+      width:w, height:h, borderRadius:r,
+      background:'linear-gradient(90deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.04) 100%)',
+      backgroundSize:'200% 100%', animation:'shimmer 1.7s ease infinite',
+    }} />
+  );
+}
+
+function Panel({ children, accent=LIME, style:sx={} }) {
+  return (
+    <div style={{
+      background:'rgba(255,255,255,.04)',
+      border:'1px solid rgba(255,255,255,.08)',
+      borderRadius:16, overflow:'hidden', position:'relative',
+      ...sx,
+    }}>
+      <div style={{
+        position:'absolute', top:0, left:0, right:0, height:1.5,
+        background:`linear-gradient(90deg,transparent,${accent}28,transparent)`,
+        pointerEvents:'none',
+      }} />
+      {children}
+    </div>
+  );
+}
+
+function CopyBtn({ text, label = '' }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button onClick={copy} style={{
+      display:'inline-flex', alignItems:'center', gap:5,
+      background: copied ? `${LIME}14` : 'rgba(255,255,255,.06)',
+      border:`1px solid ${copied ? `${LIME}30` : 'rgba(255,255,255,.09)'}`,
+      borderRadius:7, padding:'5px 11px',
+      fontSize:9, fontWeight:700, letterSpacing:1.2,
+      fontFamily:F, color: copied ? LIME : 'rgba(255,255,255,.35)',
+      cursor:'pointer', transition:'all .2s', flexShrink:0,
+    }}>
+      {copied ? (
+        <>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none"
+            stroke={LIME} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          COPIED
+        </>
+      ) : (
+        <>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+          </svg>
+          {label || 'COPY'}
+        </>
+      )}
+    </button>
+  );
+}
+
+/* Action tile */
+function ActionTile({ href, icon, label, sub, color=LIME }) {
+  const [h, setH] = useState(false);
+  return (
+    <Link href={href} style={{ textDecoration:'none' }}>
+      <div
+        onMouseEnter={() => setH(true)}
+        onMouseLeave={() => setH(false)}
+        style={{
+          display:'flex', alignItems:'center', gap:12,
+          padding:'14px 16px', borderRadius:12,
+          background: h ? `${color}08` : 'rgba(255,255,255,.03)',
+          border:`1px solid ${h ? `${color}28` : 'rgba(255,255,255,.07)'}`,
+          transition:'all .22s cubic-bezier(.16,1,.3,1)',
+          transform: h ? 'translateY(-1px)' : 'none',
+          cursor:'pointer',
+        }}
+      >
+        <div style={{
+          width:34, height:34, borderRadius:9,
+          background: h ? `${color}14` : 'rgba(255,255,255,.05)',
+          border:`1px solid ${h ? `${color}28` : 'rgba(255,255,255,.08)'}`,
+          display:'flex', alignItems:'center', justifyContent:'center',
+          flexShrink:0, transition:'all .22s',
+        }}>
+          {icon(h ? color : 'rgba(255,255,255,.3)')}
+        </div>
+        <div>
+          <div style={{
+            fontSize:12, fontWeight:600, fontFamily:F,
+            color: h ? '#fff' : 'rgba(255,255,255,.65)',
+            letterSpacing:.2, transition:'color .2s',
+          }}>
+            {label}
+          </div>
+          <div style={{ fontSize:9.5, color:'rgba(255,255,255,.2)', fontFamily:F, marginTop:1 }}>
+            {sub}
+          </div>
+        </div>
+        <svg width="9" height="9" viewBox="0 0 24 24" fill="none"
+          stroke={h ? color : 'rgba(255,255,255,.15)'}
+          strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"
+          style={{ marginLeft:'auto', transition:'stroke .2s', flexShrink:0 }}>
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </div>
+    </Link>
+  );
+}
+
+/* ════════════════════════════════════════
+   PAGE
+════════════════════════════════════════ */
 export default function DatabaseDetailPage() {
-  const { id } = useParams();
-  const router = useRouter();
+  const { id }              = useParams();
+  const router              = useRouter();
   const { loading: authLoading } = useAuth();
   const { fetchDatabase, currentDatabase } = useDatabaseStore();
-  const [connectionInfo, setConnectionInfo] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [showConnectionString, setShowConnectionString] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+
+  const [connectionInfo,        setConnectionInfo]        = useState(null);
+  const [loading,               setLoading]               = useState(true);
+  const [showConnectionString,  setShowConnectionString]  = useState(false);
+  const [deleting,              setDeleting]              = useState(false);
+  const [showDeleteModal,       setShowDeleteModal]       = useState(false);
+  const [deleteConfirm,         setDeleteConfirm]         = useState('');
+  const [activeTab,             setActiveTab]             = useState('overview');
+  const [mounted,               setMounted]               = useState(false);
+  const [resuming,              setResuming]              = useState(false);
 
   useEffect(() => {
-    if (!authLoading && id) {
-      loadData();
-    }
+    if (!authLoading && id) loadData();
   }, [authLoading, id]);
+
+  useEffect(() => { setTimeout(() => setMounted(true), 80); }, []);
 
   const loadData = async () => {
     try {
@@ -33,17 +212,11 @@ export default function DatabaseDetailPage() {
         databasesApi.getConnectionString(id),
       ]);
       setConnectionInfo(connData);
-    } catch (error) {
-      console.error('Failed to load database:', error);
+    } catch (e) {
+      console.error(e);
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleDelete = async () => {
@@ -51,427 +224,871 @@ export default function DatabaseDetailPage() {
     try {
       await databasesApi.delete(id);
       router.push('/databases');
-    } catch (error) {
-      console.error('Failed to delete database:', error);
+    } catch (e) {
+      console.error(e);
       setDeleting(false);
     }
   };
 
   const handleResume = async () => {
+    setResuming(true);
     try {
       await databasesApi.resume(id);
       await loadData();
-    } catch (error) {
-      console.error('Failed to resume database:', error);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setResuming(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-sm text-gray-500">Loading...</p>
-        </div>
+  /* ── LOADING ── */
+  if (loading) return (
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&display=swap');
+        @keyframes spin    { to{ transform:rotate(360deg); } }
+        @keyframes shimmer { 0%{ background-position:-200% 0; } 100%{ background-position:200% 0; } }
+      `}</style>
+      <div style={{
+        display:'flex', alignItems:'center', justifyContent:'center',
+        height:'60vh', flexDirection:'column', gap:14,
+        fontFamily:F,
+      }}>
+        <div style={{
+          width:30, height:30, borderRadius:'50%',
+          border:`2px solid rgba(255,255,255,.07)`,
+          borderTop:`2px solid ${LIME}`,
+          animation:'spin .8s linear infinite',
+        }} />
+        <span style={{ fontSize:10, color:'rgba(255,255,255,.2)', letterSpacing:2 }}>
+          LOADING DATABASE
+        </span>
       </div>
-    );
-  }
+    </>
+  );
 
-  if (!currentDatabase) {
-    return (
-      <div className="text-center py-12">
-        <h2 className="text-xl font-semibold text-gray-100 mb-2">Database not found</h2>
-        <Link href="/databases" className="text-primary hover:text-primary/80">
-          Back to databases
-        </Link>
+  /* ── NOT FOUND ── */
+  if (!currentDatabase) return (
+    <div style={{
+      display:'flex', flexDirection:'column', alignItems:'center',
+      justifyContent:'center', height:'50vh', gap:12,
+      fontFamily:F,
+    }}>
+      <div style={{
+        fontSize:32, fontFamily:S, fontStyle:'italic',
+        color:'rgba(255,255,255,.2)',
+      }}>
+        Not found.
       </div>
-    );
-  }
+      <Link href="/databases" style={{
+        fontSize:10, color:LIME, textDecoration:'none',
+        letterSpacing:1.5, fontWeight:700, textTransform:'uppercase',
+      }}>
+        ← Back to Databases
+      </Link>
+    </div>
+  );
 
-  const database = currentDatabase;
-  const storagePercent = database.max_storage_mb ? Math.round((database.storage_mb / database.max_storage_mb) * 100) : 0;
-  const connectionPercent = Math.round((database.current_connections / database.max_connections) * 100);
+  const db             = currentDatabase;
+  const { color: statusColor } = getS(db.status);
+  const storagePct     = db.max_storage_mb > 0 ? Math.round((db.storage_mb / db.max_storage_mb) * 100) : 0;
+  const connPct        = db.max_connections > 0 ? Math.round((db.current_connections / db.max_connections) * 100) : 0;
+  const storageColor   = storagePct > 82 ? ORANGE : storagePct > 56 ? TEAL : LIME;
+  const connColor      = connPct    > 82 ? ORANGE : connPct    > 56 ? TEAL : LIME;
+  const maskedConn     = connectionInfo?.connection_string?.replace(/:[^:@]+@/, ':••••••••@');
+  const canDelete      = deleteConfirm === db.db_name;
 
-  const getStatusColor = (status) => {
-    const colors = {
-      active: 'bg-gray-800 text-gray-300 ring-gray-700/50',
-      paused: 'bg-gray-800 text-gray-300 ring-gray-700/50',
-      provisioning: 'bg-gray-800 text-gray-300 ring-gray-700/50',
-      error: 'bg-gray-800 text-gray-400 ring-gray-700/50',
-    };
-    return colors[status] || 'bg-gray-800 text-gray-300 ring-gray-700/50';
-  };
+  const TABS = ['overview', 'connection', 'backups'];
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link href="/databases" className="text-gray-500 hover:text-gray-400 transition-colors">
-          Databases
-        </Link>
-        <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <span className="text-gray-300 font-medium">{database.db_name}</span>
-      </div>
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&display=swap');
+        *, *::before, *::after { box-sizing:border-box; }
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <div className="w-16 h-16 bg-gradient-to-br from-primary to-primary/70 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
-            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
-            </svg>
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-gray-100 tracking-tight">{database.db_name}</h1>
-            <div className="flex items-center gap-2 mt-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium ring-1 ring-inset capitalize ${getStatusColor(database.status)}`}>
-                <span className={`w-2 h-2 rounded-full ${{
-                  active: 'bg-gray-8000',
-                  paused: 'bg-gray-8000',
-                  provisioning: 'bg-gray-8000',
-                  error: 'bg-gray-8000',
-                }[database.status] || 'bg-gray-8000'}`}></span>
-                {database.status}
-              </span>
-              <span className="text-sm text-gray-500">
-                Created {new Date(database.created_at).toLocaleDateString()}
-              </span>
-            </div>
-          </div>
-        </div>
+        @keyframes ping    { 75%,100%{ transform:scale(2.4); opacity:0; } }
+        @keyframes fadeUp  { from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
+        @keyframes shimmer { 0%{ background-position:-200% 0; } 100%{ background-position:200% 0; } }
+        @keyframes spin    { to{ transform:rotate(360deg); } }
+        @keyframes fadeIn  { from{ opacity:0; } to{ opacity:1; } }
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {database.status === 'paused' && (
-            <button
-              onClick={handleResume}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors"
-            >
-              Resume Database
-            </button>
-          )}
-          <Link
-            href={`/databases/${id}/tables`}
-            className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
+        .tab-btn { background:none; border:none; cursor:pointer;
+                   font-family:${F}; font-size:9.5px; font-weight:700;
+                   letter-spacing:2px; text-transform:uppercase;
+                   padding:10px 0; transition:color .2s; position:relative; }
+
+        .info-row { border-bottom:1px solid rgba(255,255,255,.04); }
+        .info-row:last-child { border-bottom:none; }
+
+        .conn-field-row { border-bottom:1px solid rgba(255,255,255,.04); }
+        .conn-field-row:last-child { border-bottom:none; }
+
+        .del-input {
+          width:100%; padding:11px 14px; background:rgba(255,255,255,.04);
+          border:1px solid rgba(255,255,255,.08); border-radius:9px;
+          font-family:${F}; font-size:12px; color:#fff; outline:none;
+          transition:border-color .2s;
+        }
+        .del-input:focus { border-color:rgba(239,68,68,.4); }
+        .del-input::placeholder { color:rgba(255,255,255,.18); }
+
+        ::-webkit-scrollbar { width:2px; height:2px; }
+        ::-webkit-scrollbar-thumb { background:${LIME}40; border-radius:2px; }
+        ::selection { background:rgba(200,255,0,.16); }
+
+        @media(max-width:860px){
+          .metric-grid { grid-template-columns:1fr 1fr !important; }
+          .ov-grid     { grid-template-columns:1fr !important; }
+        }
+        @media(max-width:480px){
+          .metric-grid { grid-template-columns:1fr !important; }
+        }
+      `}</style>
+
+      <div style={{
+        fontFamily:F, color:'#fff',
+        padding:'28px 28px 80px',
+        opacity:  mounted ? 1 : 0,
+        transition:'opacity .4s ease',
+      }}>
+
+        {/* ── BREADCRUMB ── */}
+        <div style={{
+          display:'flex', alignItems:'center', gap:7, marginBottom:28,
+        }}>
+          <Link href="/databases" style={{
+            fontSize:9.5, color:'rgba(255,255,255,.22)', textDecoration:'none',
+            fontFamily:F, letterSpacing:1.8, textTransform:'uppercase', fontWeight:600,
+            transition:'color .2s',
+          }}
+            onMouseEnter={e => e.currentTarget.style.color = LIME}
+            onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,.22)'}
           >
-            Open Explorer
+            Databases
           </Link>
-          <button
-            onClick={() => setShowDeleteModal(true)}
-            className="p-2.5 text-gray-600 hover:bg-gray-800 rounded-lg transition-colors"
-            title="Delete database"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {/* Metrics Cards - Like Neon */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Compute */}
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-5 hover:border-gray-700 transition-colors">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-500">Compute</span>
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-          </div>
-          <p className="text-2xl font-bold text-gray-100">{database.compute_units || '2'} CU</p>
-          <p className="text-xs text-gray-500 mt-1">Shared compute</p>
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none"
+            stroke="rgba(255,255,255,.14)" strokeWidth={2.5} strokeLinecap="round">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+          <span style={{
+            fontSize:9.5, color:LIME, letterSpacing:1.8,
+            textTransform:'uppercase', fontWeight:700,
+          }}>
+            {db.db_name}
+          </span>
         </div>
 
-        {/* Storage */}
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-5 hover:border-gray-700 transition-colors">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-500">Storage</span>
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7" />
-            </svg>
-          </div>
-          {!database.max_storage_mb || database.max_storage_mb < 1 ? (
-            <>
-              <p className="text-2xl font-bold text-gray-100">Not set</p>
-              <p className="text-xs text-gray-500 mt-3">Storage limits not configured</p>
-            </>
-          ) : (
-            <>
-              <p className="text-2xl font-bold text-gray-100">{database.storage_mb} MB</p>
-              <div className="mt-3 h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full bg-primary`}
-                  style={{ width: `${Math.min(storagePercent, 100)}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">{storagePercent}% of {database.max_storage_mb} MB</p>
-            </>
-          )}
-        </div>
-
-        {/* Connections */}
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-5 hover:border-gray-700 transition-colors">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-500">Connections</span>
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.658 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-            </svg>
-          </div>
-          <p className="text-2xl font-bold text-gray-100">{database.current_connections}</p>
-          <div className="mt-3 h-1.5 bg-gray-800 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full bg-primary`}
-              style={{ width: `${Math.min(connectionPercent, 100)}%` }}
-            ></div>
-          </div>
-          <p className="text-xs text-gray-500 mt-1">{connectionPercent}% of {database.max_connections}</p>
-        </div>
-
-        {/* Branch */}
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-5 hover:border-gray-700 transition-colors">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-500">Region</span>
-            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <p className="text-2xl font-bold text-gray-100">{database.region || 'US East'}</p>
-          <p className="text-xs text-gray-500 mt-1">Production</p>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="border-b border-gray-800">
-        <div className="flex items-center gap-1">
-          {['overview', 'connection', 'backups'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors capitalize ${
-                activeTab === tab
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-gray-500 hover:text-gray-400'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Tab Content */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Quick Actions */}
-          <div className="lg:col-span-2 bg-gray-900 rounded-xl border border-gray-800 p-6">
-            <h2 className="text-lg font-semibold text-gray-100 mb-4">Quick Actions</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <Link
-                href={`/databases/${id}/tables`}
-                className="flex items-center gap-3 p-4 border border-gray-800 rounded-xl hover:border-primary hover:bg-primary/5 transition-all group"
-              >
-                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                  <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-gray-100 group-hover:text-primary transition-colors">Tables</p>
-                  <p className="text-xs text-gray-500">View and edit data</p>
-                </div>
-              </Link>
-
-              <Link
-                href={`/databases/${id}/sql`}
-                className="flex items-center gap-3 p-4 border border-gray-800 rounded-xl hover:border-primary hover:bg-primary/5 transition-all group"
-              >
-                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center group-hover:bg-gray-700 transition-colors">
-                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-gray-100">SQL Editor</p>
-                  <p className="text-xs text-gray-500">Run queries</p>
-                </div>
-              </Link>
-
-              <Link
-                href={`/databases/${id}/settings`}
-                className="flex items-center gap-3 p-4 border border-gray-800 rounded-xl hover:border-primary hover:bg-primary/5 transition-all group"
-              >
-                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center group-hover:bg-gray-700 transition-colors">
-                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-gray-100">Settings</p>
-                  <p className="text-xs text-gray-500">Configure</p>
-                </div>
-              </Link>
-
-              <Link
-                href={`/databases/${id}/settings`}
-                className="flex items-center gap-3 p-4 border border-gray-800 rounded-xl hover:border-primary hover:bg-primary/5 transition-all group"
-              >
-                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center group-hover:bg-gray-700 transition-colors">
-                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-gray-100">Backups</p>
-                  <p className="text-xs text-gray-500">Restore data</p>
-                </div>
-              </Link>
+        {/* ── PAGE HEADER ── */}
+        <div style={{
+          display:'flex', alignItems:'flex-start',
+          justifyContent:'space-between', gap:20,
+          marginBottom:28, flexWrap:'wrap',
+          animation:'fadeUp .5s ease both',
+        }}>
+          {/* Left — name + status */}
+          <div style={{ display:'flex', alignItems:'center', gap:16, minWidth:0 }}>
+            {/* DB icon block */}
+            <div style={{
+              width:52, height:52, borderRadius:14, flexShrink:0,
+              background:`${statusColor}10`,
+              border:`1px solid ${statusColor}25`,
+              display:'flex', alignItems:'center', justifyContent:'center',
+              boxShadow:`0 0 30px ${statusColor}10`,
+            }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                stroke={statusColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+                <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+                <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+              </svg>
             </div>
-          </div>
 
-          {/* Info Card */}
-          <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-            <h3 className="font-semibold text-gray-100 mb-3">Database Info</h3>
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider">ID</p>
-                <p className="font-mono text-sm text-gray-100 break-all">{database.id}</p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Plan</p>
-                <p className="font-medium text-gray-100 capitalize">{database.plan || 'Free'}</p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wider">Type</p>
-                <p className="font-medium text-gray-100">PostgreSQL</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'connection' && (
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6">
-          <h2 className="text-lg font-semibold text-gray-100 mb-4">Connection Details</h2>
-
-          <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">Connection String</label>
-              <div className="flex items-center gap-2">
-                <div className="flex-1 p-3 bg-gray-800 rounded-lg font-mono text-sm text-gray-100 overflow-x-auto border border-gray-800">
-                  {showConnectionString
-                    ? connectionInfo?.connection_string
-                    : connectionInfo?.connection_string?.replace(/:[^:@]+@/, ':••••••••@')}
+              <h1 style={{
+                fontFamily:S, fontSize:'clamp(22px,3.5vw,34px)', fontWeight:400,
+                letterSpacing:'-.025em', lineHeight:1.05, color:'#fff', margin:0,
+              }}>
+                {db.db_name}
+              </h1>
+              <div style={{
+                display:'flex', alignItems:'center', gap:10, marginTop:7, flexWrap:'wrap',
+              }}>
+                {/* Status pill */}
+                <div style={{
+                  display:'inline-flex', alignItems:'center', gap:6,
+                  background:`${statusColor}0E`,
+                  border:`1px solid ${statusColor}28`,
+                  borderRadius:100, padding:'4px 11px',
+                }}>
+                  <StatusDot status={db.status} />
+                  <span style={{
+                    fontSize:9, color:statusColor, fontWeight:700,
+                    letterSpacing:1.5, textTransform:'uppercase', fontFamily:F,
+                  }}>
+                    {getS(db.status).label}
+                  </span>
                 </div>
-                <button
-                  onClick={() => setShowConnectionString(!showConnectionString)}
-                  className="p-2.5 hover:bg-gray-800 rounded-lg transition-colors text-gray-500 hover:text-gray-300"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    {showConnectionString ? (
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                    ) : (
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    )}
+
+                {/* Meta chips */}
+                {[
+                  db.region || 'us-east-1',
+                  `Postgres 16`,
+                  `Created ${new Date(db.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`,
+                ].map((m, i) => (
+                  <span key={i} style={{
+                    fontSize:9.5, color:'rgba(255,255,255,.22)',
+                    fontFamily:F, letterSpacing:.3,
+                  }}>
+                    {m}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right — action buttons */}
+          <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+            {db.status === 'paused' && (
+              <button
+                onClick={handleResume}
+                disabled={resuming}
+                style={{
+                  display:'inline-flex', alignItems:'center', gap:7,
+                  background:`${TEAL}14`, border:`1px solid ${TEAL}30`,
+                  borderRadius:9, padding:'9px 16px',
+                  fontSize:11, fontWeight:700, letterSpacing:.5,
+                  fontFamily:F, color:TEAL, cursor:'pointer',
+                  transition:'all .2s',
+                  opacity: resuming ? .6 : 1,
+                }}
+                onMouseEnter={e => !resuming && (e.currentTarget.style.background = `${TEAL}22`)}
+                onMouseLeave={e => e.currentTarget.style.background = `${TEAL}14`}
+              >
+                {resuming ? (
+                  <div style={{
+                    width:11, height:11, borderRadius:'50%',
+                    border:`1.5px solid ${TEAL}44`, borderTop:`1.5px solid ${TEAL}`,
+                    animation:'spin .7s linear infinite',
+                  }} />
+                ) : (
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+                    stroke={TEAL} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3"/>
                   </svg>
-                </button>
-                <button
-                  onClick={() => handleCopy(connectionInfo?.connection_string)}
-                  className="p-2.5 hover:bg-gray-800 rounded-lg transition-colors text-gray-500 hover:text-gray-300"
-                >
-                  {copied ? (
-                    <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                )}
+                {resuming ? 'Resuming…' : 'Resume'}
+              </button>
+            )}
+
+            <Link href={`/databases/${id}/tables`} style={{
+              display:'inline-flex', alignItems:'center', gap:7,
+              background:LIME, color:'#080808', borderRadius:9,
+              padding:'9px 18px', fontSize:11, fontWeight:700,
+              letterSpacing:.5, textDecoration:'none', fontFamily:F,
+              boxShadow:`0 4px 18px ${LIME}1A`, transition:'all .2s',
+            }}
+              onMouseEnter={e => { e.currentTarget.style.background='#d4f500'; e.currentTarget.style.boxShadow=`0 4px 28px ${LIME}40`; }}
+              onMouseLeave={e => { e.currentTarget.style.background=LIME; e.currentTarget.style.boxShadow=`0 4px 18px ${LIME}1A`; }}
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+                stroke="#080808" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>
+                <line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>
+              </svg>
+              Open Explorer
+            </Link>
+
+            <button
+              onClick={() => setShowDeleteModal(true)}
+              style={{
+                display:'inline-flex', alignItems:'center', justifyContent:'center',
+                width:36, height:36, borderRadius:9,
+                background:'rgba(255,255,255,.04)',
+                border:'1px solid rgba(255,255,255,.08)',
+                cursor:'pointer', transition:'all .2s', color:'rgba(255,255,255,.3)',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background='rgba(239,68,68,.1)'; e.currentTarget.style.borderColor='rgba(239,68,68,.3)'; e.currentTarget.style.color='#EF4444'; }}
+              onMouseLeave={e => { e.currentTarget.style.background='rgba(255,255,255,.04)'; e.currentTarget.style.borderColor='rgba(255,255,255,.08)'; e.currentTarget.style.color='rgba(255,255,255,.3)'; }}
+              title="Delete database"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                <path d="M10 11v6M14 11v6"/>
+                <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* ── METRIC CARDS ── */}
+        <div className="metric-grid" style={{
+          display:'grid', gridTemplateColumns:'repeat(4,1fr)',
+          gap:12, marginBottom:16,
+        }}>
+          {/* Storage */}
+          <Panel accent={storageColor} style={{
+            padding:'18px 20px',
+            animation:'fadeUp .45s ease .08s both',
+          }}>
+            <div style={{
+              fontSize:8.5, letterSpacing:2.5, color:'rgba(255,255,255,.2)',
+              textTransform:'uppercase', fontWeight:600, marginBottom:12,
+            }}>
+              Storage
+            </div>
+            {!db.max_storage_mb || db.max_storage_mb < 1 ? (
+              <div style={{ fontFamily:S, fontSize:26, color:'rgba(255,255,255,.3)' }}>—</div>
+            ) : (
+              <>
+                <div style={{
+                  fontFamily:S, fontSize:32, color:'#fff',
+                  lineHeight:1, letterSpacing:'-.02em', marginBottom:10,
+                }}>
+                  {db.storage_mb}
+                  <span style={{ fontSize:14, color:'rgba(255,255,255,.3)', fontFamily:F, marginLeft:4 }}>
+                    MB
+                  </span>
+                </div>
+                <Bar pct={storagePct} color={storageColor} />
+                <div style={{ fontSize:9, color:`${storageColor}70`, marginTop:5, fontFamily:F, fontWeight:600 }}>
+                  {storagePct}% of {db.max_storage_mb} MB
+                </div>
+              </>
+            )}
+          </Panel>
+
+          {/* Connections */}
+          <Panel accent={connColor} style={{
+            padding:'18px 20px',
+            animation:'fadeUp .45s ease .14s both',
+          }}>
+            <div style={{
+              fontSize:8.5, letterSpacing:2.5, color:'rgba(255,255,255,.2)',
+              textTransform:'uppercase', fontWeight:600, marginBottom:12,
+            }}>
+              Connections
+            </div>
+            <div style={{
+              fontFamily:S, fontSize:32, color:'#fff',
+              lineHeight:1, letterSpacing:'-.02em', marginBottom:10,
+            }}>
+              {db.current_connections}
+              <span style={{ fontSize:14, color:'rgba(255,255,255,.3)', fontFamily:F, marginLeft:4 }}>
+                / {db.max_connections}
+              </span>
+            </div>
+            <Bar pct={connPct} color={connColor} />
+            <div style={{ fontSize:9, color:`${connColor}70`, marginTop:5, fontFamily:F, fontWeight:600 }}>
+              {connPct}% capacity
+            </div>
+          </Panel>
+
+          {/* Region */}
+          <Panel accent={VIOLET} style={{
+            padding:'18px 20px',
+            animation:'fadeUp .45s ease .2s both',
+          }}>
+            <div style={{
+              fontSize:8.5, letterSpacing:2.5, color:'rgba(255,255,255,.2)',
+              textTransform:'uppercase', fontWeight:600, marginBottom:12,
+            }}>
+              Region
+            </div>
+            <div style={{
+              fontFamily:S, fontSize:22, color:'#fff',
+              lineHeight:1.2, letterSpacing:'-.02em', marginBottom:6,
+            }}>
+              {db.region || 'us-east-1'}
+            </div>
+            <div style={{ fontSize:9, color:`${VIOLET}70`, fontFamily:F, fontWeight:600 }}>
+              Production
+            </div>
+          </Panel>
+
+          {/* Plan */}
+          <Panel accent={TEAL} style={{
+            padding:'18px 20px',
+            animation:'fadeUp .45s ease .26s both',
+          }}>
+            <div style={{
+              fontSize:8.5, letterSpacing:2.5, color:'rgba(255,255,255,.2)',
+              textTransform:'uppercase', fontWeight:600, marginBottom:12,
+            }}>
+              Plan
+            </div>
+            <div style={{
+              fontFamily:S, fontSize:22, color:'#fff',
+              lineHeight:1.2, letterSpacing:'-.02em',
+              textTransform:'capitalize', marginBottom:6,
+            }}>
+              {db.plan || 'Free'}
+            </div>
+            <Link href="/billing" style={{
+              fontSize:9, color:`${TEAL}70`, fontFamily:F, fontWeight:700,
+              textDecoration:'none', letterSpacing:.8, transition:'color .2s',
+            }}
+              onMouseEnter={e => e.currentTarget.style.color = TEAL}
+              onMouseLeave={e => e.currentTarget.style.color = `${TEAL}70`}
+            >
+              Upgrade →
+            </Link>
+          </Panel>
+        </div>
+
+        {/* ── TABS ── */}
+        <div style={{
+          display:'flex', gap:28, marginBottom:18,
+          borderBottom:'1px solid rgba(255,255,255,.06)',
+          animation:'fadeUp .5s ease .3s both',
+        }}>
+          {TABS.map(tab => {
+            const active = activeTab === tab;
+            return (
+              <button key={tab} className="tab-btn"
+                onClick={() => setActiveTab(tab)}
+                style={{
+                  color: active ? LIME : 'rgba(255,255,255,.25)',
+                  paddingBottom:10, marginBottom:-1,
+                  borderBottom:`2px solid ${active ? LIME : 'transparent'}`,
+                  transition:'color .2s, border-color .2s',
+                }}>
+                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* ══ OVERVIEW TAB ══ */}
+        {activeTab === 'overview' && (
+          <div className="ov-grid" style={{
+            display:'grid', gridTemplateColumns:'1fr 300px', gap:14,
+            animation:'fadeUp .4s ease both',
+          }}>
+            {/* Quick actions */}
+            <Panel accent={LIME}>
+              <div style={{
+                padding:'14px 20px', borderBottom:'1px solid rgba(255,255,255,.05)',
+                display:'flex', alignItems:'center', gap:9,
+              }}>
+                <span style={{ fontFamily:S, fontSize:18, color:'#fff' }}>Quick Actions</span>
+              </div>
+              <div style={{ padding:'16px', display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+                <ActionTile
+                  href={`/databases/${id}/tables`}
+                  label="Tables"
+                  sub="View and edit data"
+                  color={LIME}
+                  icon={c => (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                      stroke={c} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2"/>
+                      <line x1="3" y1="9" x2="21" y2="9"/>
+                      <line x1="3" y1="15" x2="21" y2="15"/>
+                      <line x1="9" y1="9" x2="9" y2="21"/>
                     </svg>
                   )}
-                </button>
+                />
+                <ActionTile
+                  href={`/databases/${id}/sql`}
+                  label="SQL Editor"
+                  sub="Run queries"
+                  color={TEAL}
+                  icon={c => (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                      stroke={c} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="4 17 10 11 4 5"/>
+                      <line x1="12" y1="19" x2="20" y2="19"/>
+                    </svg>
+                  )}
+                />
+                <ActionTile
+                  href={`/databases/${id}/settings`}
+                  label="Settings"
+                  sub="Configure limits"
+                  color={VIOLET}
+                  icon={c => (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                      stroke={c} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="3"/>
+                      <path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/>
+                    </svg>
+                  )}
+                />
+                <ActionTile
+                  href={`/databases/${id}/settings`}
+                  label="Backups"
+                  sub="Restore data"
+                  color={ORANGE}
+                  icon={c => (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                      stroke={c} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                      <polyline points="17 8 12 3 7 8"/>
+                      <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                  )}
+                />
+              </div>
+            </Panel>
+
+            {/* DB Info */}
+            <Panel accent={TEAL}>
+              <div style={{
+                padding:'14px 20px', borderBottom:'1px solid rgba(255,255,255,.05)',
+              }}>
+                <span style={{ fontFamily:S, fontSize:18, color:'#fff' }}>Database Info</span>
+              </div>
+              <div>
+                {[
+                  { label:'ID',       value: db.id,           mono:true  },
+                  { label:'Name',     value: db.db_name,      mono:true  },
+                  { label:'Type',     value: 'PostgreSQL 16', mono:false },
+                  { label:'Plan',     value: db.plan || 'Free', mono:false },
+                  { label:'Region',   value: db.region || 'us-east-1', mono:false },
+                  { label:'Created',  value: new Date(db.created_at).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}), mono:false },
+                ].map((row, i) => (
+                  <div key={i} className="info-row" style={{ padding:'11px 20px' }}>
+                    <div style={{
+                      fontSize:8.5, letterSpacing:2, color:'rgba(255,255,255,.18)',
+                      textTransform:'uppercase', fontWeight:600, marginBottom:3,
+                    }}>
+                      {row.label}
+                    </div>
+                    <div style={{
+                      fontSize: row.mono ? 10.5 : 12,
+                      color:'rgba(255,255,255,.6)',
+                      fontFamily: row.mono ? F : F,
+                      letterSpacing: row.mono ? .2 : .3,
+                      wordBreak:'break-all',
+                      lineHeight:1.4,
+                    }}>
+                      {row.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          </div>
+        )}
+
+        {/* ══ CONNECTION TAB ══ */}
+        {activeTab === 'connection' && (
+          <div style={{ animation:'fadeUp .4s ease both' }}>
+            <Panel accent={LIME}>
+              <div style={{
+                padding:'14px 22px', borderBottom:'1px solid rgba(255,255,255,.05)',
+                display:'flex', justifyContent:'space-between', alignItems:'center',
+              }}>
+                <span style={{ fontFamily:S, fontSize:18, color:'#fff' }}>Connection Details</span>
+                <div style={{
+                  display:'flex', alignItems:'center', gap:6,
+                  background:`${LIME}0E`, border:`1px solid ${LIME}22`,
+                  borderRadius:100, padding:'3px 10px',
+                }}>
+                  <span style={{ width:5, height:5, borderRadius:'50%', background:LIME, display:'block' }} />
+                  <span style={{ fontSize:8.5, color:LIME, fontWeight:700, letterSpacing:1.5 }}>
+                    SSL ENFORCED
+                  </span>
+                </div>
+              </div>
+
+              <div style={{ padding:'22px 22px 10px' }}>
+                {/* Connection string */}
+                <div style={{ marginBottom:22 }}>
+                  <div style={{
+                    display:'flex', justifyContent:'space-between',
+                    alignItems:'center', marginBottom:8,
+                  }}>
+                    <span style={{
+                      fontSize:8.5, letterSpacing:2.2, color:'rgba(255,255,255,.2)',
+                      textTransform:'uppercase', fontWeight:600,
+                    }}>
+                      Connection String
+                    </span>
+                    <div style={{ display:'flex', gap:6 }}>
+                      <button
+                        onClick={() => setShowConnectionString(v => !v)}
+                        style={{
+                          display:'inline-flex', alignItems:'center', gap:5,
+                          background:'rgba(255,255,255,.05)',
+                          border:'1px solid rgba(255,255,255,.09)',
+                          borderRadius:7, padding:'5px 11px',
+                          fontSize:9, fontWeight:700, letterSpacing:1.2,
+                          fontFamily:F, color:'rgba(255,255,255,.3)',
+                          cursor:'pointer', transition:'all .2s',
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.background='rgba(255,255,255,.09)'; e.currentTarget.style.color='rgba(255,255,255,.6)'; }}
+                        onMouseLeave={e => { e.currentTarget.style.background='rgba(255,255,255,.05)'; e.currentTarget.style.color='rgba(255,255,255,.3)'; }}
+                      >
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none"
+                          stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                          {showConnectionString
+                            ? <><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></>
+                            : <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>
+                          }
+                        </svg>
+                        {showConnectionString ? 'HIDE' : 'REVEAL'}
+                      </button>
+                      {connectionInfo?.connection_string && (
+                        <CopyBtn text={connectionInfo.connection_string} />
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    background:'rgba(0,0,0,.45)',
+                    border:'1px solid rgba(255,255,255,.07)',
+                    borderRadius:10, padding:'13px 16px',
+                    fontFamily:F, fontSize:11,
+                    color: showConnectionString ? TEAL : 'rgba(255,255,255,.4)',
+                    letterSpacing:.3, wordBreak:'break-all',
+                    lineHeight:1.7, transition:'color .2s',
+                    position:'relative',
+                  }}>
+                    {connectionInfo
+                      ? (showConnectionString
+                          ? connectionInfo.connection_string
+                          : maskedConn)
+                      : <span style={{ color:'rgba(255,255,255,.2)' }}>Loading…</span>
+                    }
+                  </div>
+                </div>
+
+                {/* Field grid */}
+                {connectionInfo && (
+                  <div style={{
+                    background:'rgba(255,255,255,.02)',
+                    border:'1px solid rgba(255,255,255,.06)',
+                    borderRadius:12, overflow:'hidden',
+                  }}>
+                    {[
+                      { label:'Host',     value: connectionInfo.host,     copy:true },
+                      { label:'Port',     value: connectionInfo.port,     copy:false },
+                      { label:'Database', value: connectionInfo.database, copy:true },
+                      { label:'User',     value: connectionInfo.username, copy:true },
+                    ].map((f, i) => (
+                      <div key={i} className="conn-field-row" style={{
+                        display:'flex', alignItems:'center',
+                        justifyContent:'space-between',
+                        padding:'12px 18px', gap:12,
+                      }}>
+                        <div>
+                          <div style={{
+                            fontSize:8, letterSpacing:2, color:'rgba(255,255,255,.17)',
+                            textTransform:'uppercase', fontWeight:600, marginBottom:3,
+                          }}>
+                            {f.label}
+                          </div>
+                          <div style={{
+                            fontSize:11.5, color:'rgba(255,255,255,.55)',
+                            fontFamily:F, letterSpacing:.3,
+                          }}>
+                            {f.value}
+                          </div>
+                        </div>
+                        {f.copy && f.value && (
+                          <CopyBtn text={String(f.value)} label="COPY" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Panel>
+          </div>
+        )}
+
+        {/* ══ BACKUPS TAB ══ */}
+        {activeTab === 'backups' && (
+          <Panel accent={ORANGE} style={{ animation:'fadeUp .4s ease both' }}>
+            <div style={{
+              padding:'14px 22px', borderBottom:'1px solid rgba(255,255,255,.05)',
+            }}>
+              <span style={{ fontFamily:S, fontSize:18, color:'#fff' }}>Automatic Backups</span>
+            </div>
+            <div style={{ padding:'52px 22px', textAlign:'center' }}>
+              <div style={{
+                width:50, height:50, borderRadius:14,
+                background:`${ORANGE}0E`, border:`1px solid ${ORANGE}22`,
+                display:'flex', alignItems:'center', justifyContent:'center',
+                margin:'0 auto 16px',
+              }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                  stroke={ORANGE} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <div style={{ fontFamily:S, fontSize:20, color:'rgba(255,255,255,.5)', marginBottom:6 }}>
+                Daily backups enabled
+              </div>
+              <p style={{
+                fontSize:11, color:'rgba(255,255,255,.2)', fontFamily:F,
+                lineHeight:1.75, maxWidth:320, margin:'0 auto 20px',
+              }}>
+                Backups are created automatically every day. Retention period depends on your plan.
+              </p>
+              <div style={{
+                display:'inline-flex', alignItems:'center', gap:8,
+                background:'rgba(255,255,255,.04)',
+                border:'1px solid rgba(255,255,255,.07)',
+                borderRadius:9, padding:'9px 18px',
+              }}>
+                <span style={{ fontSize:9.5, color:'rgba(255,255,255,.25)', fontFamily:F, letterSpacing:.5 }}>
+                  Last backup
+                </span>
+                <span style={{ fontSize:11, color:'rgba(255,255,255,.5)', fontFamily:F, fontWeight:600 }}>
+                  {new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+                </span>
               </div>
             </div>
+          </Panel>
+        )}
 
-            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-800">
-              {connectionInfo && (
-                <>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Host</label>
-                    <p className="font-mono text-sm text-gray-100">{connectionInfo.host}</p>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Port</label>
-                    <p className="font-mono text-sm text-gray-100">{connectionInfo.port}</p>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Database</label>
-                    <p className="font-mono text-sm text-gray-100">{connectionInfo.database}</p>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">User</label>
-                    <p className="font-mono text-sm text-gray-100">{connectionInfo.username}</p>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
 
-      {activeTab === 'backups' && (
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-12 text-center">
-          <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          <h3 className="text-lg font-medium text-gray-100 mb-1">Automatic Backups</h3>
-          <p className="text-gray-500 mb-4">Backups are automatically created daily.</p>
-          <div className="inline-block px-4 py-2 bg-gray-800 rounded-lg border border-gray-800">
-            <p className="text-sm font-medium text-gray-600">Last backup: {new Date().toLocaleDateString()}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Modal */}
+      {/* ══ DELETE MODAL ══ */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-xl shadow-xl w-full max-w-md">
-            <div className="p-6 border-b border-gray-800">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center flex-shrink-0">
-                  <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        <div style={{
+          position:'fixed', inset:0,
+          background:'rgba(0,0,0,.65)', backdropFilter:'blur(10px)',
+          display:'flex', alignItems:'center', justifyContent:'center',
+          zIndex:9999, padding:24,
+          animation:'fadeIn .2s ease both',
+        }}
+          onClick={e => { if (e.target === e.currentTarget) setShowDeleteModal(false); }}
+        >
+          <div style={{
+            background:'#0e0e0e',
+            border:'1px solid rgba(255,255,255,.08)',
+            borderRadius:18, width:'100%', maxWidth:440,
+            overflow:'hidden', boxShadow:'0 32px 80px rgba(0,0,0,.7)',
+            animation:'fadeUp .3s ease both',
+          }}>
+            {/* Top accent */}
+            <div style={{
+              height:1.5,
+              background:`linear-gradient(90deg,transparent,${RED}40,transparent)`,
+            }} />
+
+            <div style={{ padding:'26px 28px 24px' }}>
+              {/* Icon + title */}
+              <div style={{ display:'flex', alignItems:'center', gap:14, marginBottom:20 }}>
+                <div style={{
+                  width:42, height:42, borderRadius:'50%',
+                  background:'rgba(239,68,68,.1)',
+                  border:'1px solid rgba(239,68,68,.22)',
+                  display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
+                }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
+                    stroke={RED} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                    <path d="M10 11v6M14 11v6"/>
+                    <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
                   </svg>
                 </div>
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-100">Delete Database</h3>
-                  <p className="text-sm text-gray-500">This action cannot be undone</p>
+                  <div style={{ fontFamily:S, fontSize:20, color:'#fff', lineHeight:1.1 }}>
+                    Delete database
+                  </div>
+                  <div style={{ fontSize:10, color:'rgba(255,255,255,.22)', fontFamily:F, marginTop:3 }}>
+                    This action is permanent and cannot be undone
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="p-6">
-              <p className="text-sm text-gray-300 mb-6">
-                Are you sure you want to delete <strong className="text-gray-100">{database.db_name}</strong>? All data will be permanently lost.
+
+              <p style={{
+                fontSize:12, color:'rgba(255,255,255,.38)',
+                fontFamily:F, lineHeight:1.75, marginBottom:20,
+              }}>
+                All data in{' '}
+                <span style={{ color:'#fff', fontWeight:600 }}>{db.db_name}</span>
+                {' '}will be permanently deleted, including tables, rows, and backups.
               </p>
-              <div className="flex items-center gap-3">
+
+              {/* Confirm input */}
+              <div style={{ marginBottom:20 }}>
+                <label style={{
+                  display:'block', fontSize:9, letterSpacing:2,
+                  color:'rgba(255,255,255,.2)', textTransform:'uppercase',
+                  fontWeight:600, marginBottom:8,
+                }}>
+                  Type <span style={{ color:RED }}>{db.db_name}</span> to confirm
+                </label>
+                <input
+                  className="del-input"
+                  type="text"
+                  placeholder={db.db_name}
+                  value={deleteConfirm}
+                  onChange={e => setDeleteConfirm(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              {/* Buttons */}
+              <div style={{ display:'flex', gap:9 }}>
                 <button
-                  onClick={() => setShowDeleteModal(false)}
-                  className="flex-1 py-2.5 px-4 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors font-medium text-gray-300"
+                  onClick={() => { setShowDeleteModal(false); setDeleteConfirm(''); }}
+                  style={{
+                    flex:1, padding:'12px 0',
+                    background:'rgba(255,255,255,.05)',
+                    border:'1px solid rgba(255,255,255,.09)',
+                    borderRadius:10, fontSize:11, fontWeight:700,
+                    letterSpacing:.5, fontFamily:F,
+                    color:'rgba(255,255,255,.4)', cursor:'pointer',
+                    transition:'all .2s',
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background='rgba(255,255,255,.09)'}
+                  onMouseLeave={e => e.currentTarget.style.background='rgba(255,255,255,.05)'}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleDelete}
-                  disabled={deleting}
-                  className="flex-1 py-2.5 px-4 bg-primary hover:bg-primary/90 text-white font-medium rounded-lg transition-colors disabled:opacity-50"
+                  disabled={deleting || !canDelete}
+                  style={{
+                    flex:1, padding:'12px 0',
+                    background: canDelete ? 'rgba(239,68,68,.15)' : 'rgba(255,255,255,.03)',
+                    border:`1px solid ${canDelete ? 'rgba(239,68,68,.4)' : 'rgba(255,255,255,.06)'}`,
+                    borderRadius:10, fontSize:11, fontWeight:700,
+                    letterSpacing:.5, fontFamily:F,
+                    color: canDelete ? RED : 'rgba(255,255,255,.2)',
+                    cursor: canDelete && !deleting ? 'pointer' : 'not-allowed',
+                    transition:'all .25s',
+                    display:'flex', alignItems:'center', justifyContent:'center', gap:7,
+                    opacity: deleting ? .6 : 1,
+                  }}
                 >
-                  {deleting ? 'Deleting...' : 'Delete'}
+                  {deleting ? (
+                    <>
+                      <div style={{
+                        width:11, height:11, borderRadius:'50%',
+                        border:`1.5px solid ${RED}44`, borderTop:`1.5px solid ${RED}`,
+                        animation:'spin .7s linear infinite',
+                      }} />
+                      Deleting…
+                    </>
+                  ) : (
+                    <>
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                      </svg>
+                      Delete permanently
+                    </>
+                  )}
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

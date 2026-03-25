@@ -249,7 +249,7 @@ export default function SignupPage() {
     }
     setLoading(true);
     try {
-      await db.auth.signup({ email, password, name });
+      await db.auth.register({ email, password, name });
       setSuccess(true);
     } catch {
       setError("An unexpected error occurred");

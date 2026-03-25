@@ -1,19 +1,391 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { databasesApi, explorerApi } from '@lib/api';
+import { useState, useEffect } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { databasesApi, explorerApi } from "@lib/api";
+
+const LIME = "#C8FF00";
+const F = "'IBM Plex Mono', monospace";
+
+const s = {
+  // layout
+  page: {
+    display: "flex",
+    flexDirection: "column",
+    height: "calc(100vh - 8rem)",
+    fontFamily: F,
+    gap: 0,
+  },
+  // breadcrumb
+  breadcrumb: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 20,
+    flexShrink: 0,
+    flexWrap: "wrap",
+  },
+  bcSep: { color: "rgba(255,255,255,.12)", fontSize: 11 },
+  bcCurrent: {
+    fontSize: 11,
+    color: "rgba(255,255,255,.45)",
+    fontFamily: F,
+    letterSpacing: 0.5,
+  },
+  // main row
+  mainRow: { display: "flex", gap: 14, flex: 1, minHeight: 0 },
+  // history sidebar
+  sidebar: {
+    width: 260,
+    flexShrink: 0,
+    display: "flex",
+    flexDirection: "column",
+    background: "#0d0d0d",
+    border: "1px solid rgba(255,255,255,.06)",
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  sidebarHead: {
+    padding: "12px 14px",
+    borderBottom: "1px solid rgba(255,255,255,.05)",
+    background: "rgba(255,255,255,.015)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexShrink: 0,
+  },
+  sidebarLabel: {
+    fontSize: 9,
+    fontWeight: 700,
+    letterSpacing: 2.5,
+    color: "rgba(255,255,255,.2)",
+    fontFamily: F,
+    textTransform: "uppercase",
+  },
+  countBadge: {
+    padding: "2px 8px",
+    borderRadius: 10,
+    background: "rgba(0,191,165,.1)",
+    border: "1px solid rgba(0,191,165,.18)",
+    fontSize: 9,
+    color: "#00BFA5",
+    fontWeight: 700,
+    fontFamily: F,
+  },
+  histList: { flex: 1, overflowY: "auto", padding: 6 },
+  histEmpty: {
+    padding: "28px 12px",
+    textAlign: "center",
+    fontSize: 10,
+    color: "rgba(255,255,255,.2)",
+    letterSpacing: 0.5,
+  },
+  histItem: (active) => ({
+    padding: "8px 10px",
+    borderRadius: 8,
+    cursor: "pointer",
+    background: active ? "rgba(200,255,0,.06)" : "transparent",
+    border: `1px solid ${active ? "rgba(200,255,0,.18)" : "transparent"}`,
+    marginBottom: 2,
+    textAlign: "left",
+    width: "100%",
+    transition: "all .15s",
+  }),
+  histSql: {
+    fontSize: 10,
+    color: "rgba(255,255,255,.75)",
+    fontFamily: F,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    marginBottom: 4,
+    display: "block",
+  },
+  histMeta: { display: "flex", alignItems: "center", gap: 5 },
+  histDot: (ok) => ({
+    width: 5,
+    height: 5,
+    borderRadius: "50%",
+    background: ok ? "#00E676" : "#FF4455",
+    flexShrink: 0,
+  }),
+  histTime: { fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: F },
+  // editor area
+  editorArea: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    minHeight: 0,
+    gap: 14,
+  },
+  // editor card
+  editorCard: {
+    background: "#0d0d0d",
+    border: "1px solid rgba(255,255,255,.06)",
+    borderRadius: 16,
+    display: "flex",
+    flexDirection: "column",
+    flexShrink: 0,
+    overflow: "hidden",
+  },
+  cardToolbar: {
+    padding: "10px 16px",
+    borderBottom: "1px solid rgba(255,255,255,.05)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  panelTitle: {
+    fontSize: 9,
+    fontWeight: 700,
+    letterSpacing: 2,
+    color: "rgba(255,255,255,.2)",
+    textTransform: "uppercase",
+    fontFamily: F,
+  },
+  toolbarRight: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  shortcutHint: {
+    fontSize: 9,
+    color: "rgba(255,255,255,.22)",
+    letterSpacing: 0.5,
+    fontFamily: F,
+  },
+  kbd: {
+    padding: "2px 5px",
+    borderRadius: 4,
+    border: "1px solid rgba(255,255,255,.12)",
+    background: "rgba(255,255,255,.04)",
+    color: "rgba(255,255,255,.35)",
+    fontFamily: F,
+    fontSize: 8,
+  },
+  runBtn: (disabled) => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    padding: "7px 14px",
+    borderRadius: 8,
+    border: `1px solid ${disabled ? "rgba(200,255,0,.1)" : "rgba(200,255,0,.25)"}`,
+    background: disabled ? "rgba(200,255,0,.03)" : "rgba(200,255,0,.08)",
+    color: disabled ? "rgba(200,255,0,.3)" : LIME,
+    fontFamily: F,
+    fontSize: 9,
+    fontWeight: 700,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    cursor: disabled ? "not-allowed" : "pointer",
+    transition: "all .15s",
+  }),
+  textarea: {
+    width: "100%",
+    minHeight: 140,
+    resize: "vertical",
+    padding: "14px 16px",
+    background: "transparent",
+    border: "none",
+    outline: "none",
+    fontFamily: F,
+    fontSize: 12,
+    lineHeight: 1.7,
+    color: "rgba(255,255,255,.85)",
+    caretColor: LIME,
+  },
+  // results card
+  resultsCard: {
+    background: "#0d0d0d",
+    border: "1px solid rgba(255,255,255,.06)",
+    borderRadius: 16,
+    flex: 1,
+    minHeight: 0,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+  },
+  resultsBody: { flex: 1, overflowY: "auto", overflowX: "auto" },
+  // table
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    fontSize: 11,
+    fontFamily: F,
+  },
+  th: {
+    padding: "9px 14px",
+    fontSize: 9,
+    fontWeight: 700,
+    letterSpacing: 1.8,
+    textTransform: "uppercase",
+    color: "rgba(255,255,255,.2)",
+    borderBottom: "1px solid rgba(255,255,255,.06)",
+    background: "#0a0a0a",
+    position: "sticky",
+    top: 0,
+    zIndex: 5,
+    whiteSpace: "nowrap",
+    textAlign: "left",
+  },
+  td: {
+    padding: "10px 14px",
+    borderBottom: "1px solid rgba(255,255,255,.03)",
+    color: "rgba(255,255,255,.5)",
+    verticalAlign: "middle",
+    whiteSpace: "nowrap",
+  },
+  nullVal: { color: "rgba(255,255,255,.2)", fontStyle: "italic", fontSize: 10 },
+  rowCount: {
+    padding: "10px 16px",
+    fontSize: 9,
+    color: "rgba(255,255,255,.22)",
+    borderTop: "1px solid rgba(255,255,255,.05)",
+    letterSpacing: 0.5,
+    flexShrink: 0,
+  },
+  // error
+  errorBox: {
+    margin: "14px 16px",
+    padding: "12px 14px",
+    borderRadius: 10,
+    border: "1px solid rgba(255,68,85,.2)",
+    background: "rgba(255,68,85,.06)",
+    display: "flex",
+    gap: 10,
+    alignItems: "flex-start",
+  },
+  errorLabel: {
+    fontSize: 9,
+    fontWeight: 700,
+    color: "#FF4455",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginBottom: 4,
+    fontFamily: F,
+  },
+  errorMsg: {
+    fontSize: 10,
+    color: "rgba(255,68,85,.7)",
+    fontFamily: F,
+    lineHeight: 1.5,
+  },
+  // success
+  successBox: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 12,
+    padding: "20px 16px",
+  },
+  successIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: "50%",
+    border: "1.5px solid #00E676",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  successTitle: {
+    fontSize: 11,
+    fontWeight: 600,
+    color: "rgba(255,255,255,.85)",
+    marginBottom: 4,
+    fontFamily: F,
+  },
+  successMsg: {
+    fontSize: 10,
+    color: "rgba(255,255,255,.35)",
+    fontFamily: F,
+    lineHeight: 1.5,
+  },
+  // empty
+  emptyResults: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    height: "100%",
+    minHeight: 160,
+    gap: 10,
+    opacity: 0.35,
+  },
+  emptyLabel: {
+    fontSize: 10,
+    color: "rgba(255,255,255,.4)",
+    letterSpacing: 0.5,
+    fontFamily: F,
+  },
+  // loader
+  loader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: "100%",
+  },
+};
+
+const BcLink = ({ href, children }) => (
+  <Link
+    href={href}
+    style={{
+      color: "rgba(255,255,255,.22)",
+      fontSize: 11,
+      textDecoration: "none",
+      fontFamily: F,
+      letterSpacing: 0.5,
+    }}
+  >
+    {children}
+  </Link>
+);
+
+const RunIcon = () => (
+  <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+    <path d="M2 1.5l6 3.5-6 3.5V1.5z" fill="currentColor" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+    <path
+      d="M2 7l3.5 3.5L12 3.5"
+      stroke="#00E676"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const CodeIcon = () => (
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+    <path
+      d="M9 10l-4 4 4 4M19 10l4 4-4 4M16 8l-4 12"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 export default function SQLEditorPage() {
   const { id } = useParams();
   const [database, setDatabase] = useState(null);
-  const [sql, setSql] = useState('SELECT * FROM ');
+  const [sql, setSql] = useState("SELECT * FROM ");
   const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [history, setHistory] = useState([]);
+  const [activeHistIdx, setActiveHistIdx] = useState(null);
 
   useEffect(() => {
     loadDatabase();
@@ -23,8 +395,8 @@ export default function SQLEditorPage() {
     try {
       const dbData = await databasesApi.get(id);
       setDatabase(dbData);
-    } catch (error) {
-      console.error('Failed to load database:', error);
+    } catch (err) {
+      console.error("Failed to load database:", err);
     } finally {
       setInitialLoading(false);
     }
@@ -32,25 +404,29 @@ export default function SQLEditorPage() {
 
   const executeQuery = async () => {
     if (!sql.trim()) return;
-
     setLoading(true);
-    setError('');
+    setError("");
     setResult(null);
-
     try {
       const response = await explorerApi.executeSql(id, sql);
       setResult(response);
-      setHistory((prev) => [{ sql, timestamp: new Date(), success: true }, ...prev.slice(0, 19)]);
+      setHistory((prev) => [
+        { sql, timestamp: new Date(), success: true },
+        ...prev.slice(0, 19),
+      ]);
     } catch (err) {
-      setError(err.detail || 'Query execution failed');
-      setHistory((prev) => [{ sql, timestamp: new Date(), success: false, error: err.detail }, ...prev.slice(0, 19)]);
+      setError(err.detail || "Query execution failed");
+      setHistory((prev) => [
+        { sql, timestamp: new Date(), success: false, error: err.detail },
+        ...prev.slice(0, 19),
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
   const handleKeyDown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       executeQuery();
     }
@@ -58,104 +434,214 @@ export default function SQLEditorPage() {
 
   if (initialLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <div style={s.loader}>
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          style={{ animation: "spin 0.7s linear infinite" }}
+        >
+          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+          <circle
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="rgba(200,255,0,.15)"
+            strokeWidth="2"
+          />
+          <path
+            d="M12 2a10 10 0 0110 10"
+            stroke="${LIME}"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
     );
   }
 
+  const isDisabled = loading || !sql.trim();
+
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col">
+    <div style={s.page}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+        .sql-hist-item:hover { background: rgba(255,255,255,.04) !important; border-color: rgba(255,255,255,.06) !important; }
+        .sql-run-btn:hover:not(:disabled) { background: rgba(200,255,0,.14) !important; border-color: rgba(200,255,0,.4) !important; }
+        .sql-result-row:hover td { background: rgba(255,255,255,.02); }
+        textarea.sql-textarea::selection { background: rgba(200,255,0,.2); }
+        textarea.sql-textarea { caret-color: #C8FF00; }
+        ::-webkit-scrollbar { width: 3px; height: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(200,255,0,.18); border-radius: 4px; }
+      `}</style>
+
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm mb-4">
-        <Link href="/databases" className="text-gray-300 hover:text-gray-100">
-          Databases
-        </Link>
-        <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <Link href={`/databases/${id}`} className="text-gray-300 hover:text-gray-100">
-          {database?.db_name}
-        </Link>
-        <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <span className="text-gray-100">SQL Editor</span>
+      <div style={s.breadcrumb}>
+        <BcLink href="/databases">Databases</BcLink>
+        <span style={s.bcSep}>›</span>
+        <BcLink href={`/databases/${id}`}>
+          {database?.db_name || "Database"}
+        </BcLink>
+        <span style={s.bcSep}>›</span>
+        <span style={s.bcCurrent}>SQL Editor</span>
       </div>
 
-      <div className="flex-1 flex gap-4 min-h-0">
-        {/* Main Editor */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Editor */}
-          <div className="bg-gray-900 rounded-xl border border-gray-800 flex flex-col mb-4">
-            <div className="p-4 border-b border-gray-800 flex items-center justify-between">
-              <h2 className="font-semibold text-gray-100">Query Editor</h2>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-gray-400">Ctrl+Enter to run</span>
+      {/* Main */}
+      <div style={s.mainRow}>
+        {/* ── History sidebar ── */}
+        <div style={s.sidebar}>
+          <div style={s.sidebarHead}>
+            <span style={s.sidebarLabel}>Query History</span>
+            <span style={s.countBadge}>{history.length}</span>
+          </div>
+          <div style={s.histList}>
+            {history.length === 0 ? (
+              <p style={s.histEmpty}>No queries yet</p>
+            ) : (
+              history.map((item, i) => (
                 <button
+                  key={i}
+                  className="sql-hist-item"
+                  style={s.histItem(activeHistIdx === i)}
+                  onClick={() => {
+                    setSql(item.sql);
+                    setActiveHistIdx(i);
+                  }}
+                >
+                  <span style={s.histSql}>{item.sql}</span>
+                  <div style={s.histMeta}>
+                    <div style={s.histDot(item.success)} />
+                    <span style={s.histTime}>
+                      {item.timestamp.toLocaleTimeString()}
+                    </span>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* ── Editor + Results ── */}
+        <div style={s.editorArea}>
+          {/* Editor card */}
+          <div style={s.editorCard}>
+            <div style={s.cardToolbar}>
+              <span style={s.panelTitle}>Query Editor</span>
+              <div style={s.toolbarRight}>
+                <span style={s.shortcutHint}>
+                  <span style={s.kbd}>Ctrl</span> +{" "}
+                  <span style={s.kbd}>Enter</span> to run
+                </span>
+                <button
+                  className="sql-run-btn"
+                  style={s.runBtn(isDisabled)}
                   onClick={executeQuery}
-                  disabled={loading || !sql.trim()}
-                  className="px-4 py-1.5 bg-primary hover:bg-primary-hover text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  disabled={isDisabled}
                 >
                   {loading ? (
                     <>
-                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 10 10"
+                        style={{ animation: "spin .6s linear infinite" }}
+                      >
+                        <circle
+                          cx="5"
+                          cy="5"
+                          r="4"
+                          stroke="rgba(200,255,0,.2)"
+                          strokeWidth="1.5"
+                        />
+                        <path
+                          d="M5 1a4 4 0 014 4"
+                          stroke="#C8FF00"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                        />
                       </svg>
                       Running...
                     </>
                   ) : (
                     <>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Run Query
+                      <RunIcon /> Run Query
                     </>
                   )}
                 </button>
               </div>
             </div>
             <textarea
+              className="sql-textarea"
+              style={s.textarea}
               value={sql}
               onChange={(e) => setSql(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="flex-1 p-4 font-mono text-sm resize-none focus:outline-none min-h-[150px] bg-gray-800 text-gray-100 placeholder-gray-500"
               placeholder="Enter your SQL query here..."
               spellCheck={false}
             />
           </div>
 
-          {/* Results */}
-          <div className="flex-1 bg-gray-900 rounded-xl border border-gray-800 flex flex-col min-h-0">
-            <div className="p-4 border-b border-gray-800">
-              <h2 className="font-semibold text-gray-100">Results</h2>
+          {/* Results card */}
+          <div style={s.resultsCard}>
+            <div style={s.cardToolbar}>
+              <span style={s.panelTitle}>Results</span>
+              {result?.type === "select" && (
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: "rgba(255,255,255,.22)",
+                    fontFamily: F,
+                    letterSpacing: 0.5,
+                  }}
+                >
+                  {result.row_count} row{result.row_count !== 1 ? "s" : ""} ·{" "}
+                  {result.columns?.length} col
+                  {result.columns?.length !== 1 ? "s" : ""}
+                </span>
+              )}
             </div>
 
             {error && (
-              <div className="p-4 bg-red-900/30 border-b border-red-800/50">
-                <div className="flex items-start gap-3">
-                  <svg className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div>
-                    <p className="font-medium text-red-400">Query Error</p>
-                    <p className="text-sm text-red-300 mt-1">{error}</p>
-                  </div>
+              <div style={s.errorBox}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  style={{ flexShrink: 0, marginTop: 1 }}
+                >
+                  <circle
+                    cx="8"
+                    cy="8"
+                    r="7"
+                    stroke="#FF4455"
+                    strokeWidth="1.2"
+                  />
+                  <path
+                    d="M8 5v3.5M8 11h.01"
+                    stroke="#FF4455"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <div>
+                  <div style={s.errorLabel}>Query Error</div>
+                  <div style={s.errorMsg}>{error}</div>
                 </div>
               </div>
             )}
 
-            <div className="flex-1 overflow-auto">
+            <div style={s.resultsBody}>
               {result ? (
-                result.type === 'select' ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                result.type === "select" ? (
+                  <>
+                    <table style={s.table}>
                       <thead>
-                        <tr className="bg-gray-800 sticky top-0">
+                        <tr>
                           {result.columns?.map((col) => (
-                            <th key={col} className="text-left px-4 py-2 font-medium text-gray-100 border-b border-gray-700">
+                            <th key={col} style={s.th}>
                               {col}
                             </th>
                           ))}
@@ -163,12 +649,12 @@ export default function SQLEditorPage() {
                       </thead>
                       <tbody>
                         {result.rows?.map((row, i) => (
-                          <tr key={i} className="hover:bg-gray-800 transition-colors">
+                          <tr key={i} className="sql-result-row">
                             {result.columns?.map((col) => (
-                              <td key={col} className="px-4 py-2 border-b border-gray-800 text-gray-300 font-mono text-xs">
+                              <td key={col} style={s.td}>
                                 {row[col] === null ? (
-                                  <span className="text-gray-500 italic">NULL</span>
-                                ) : typeof row[col] === 'object' ? (
+                                  <span style={s.nullVal}>NULL</span>
+                                ) : typeof row[col] === "object" ? (
                                   JSON.stringify(row[col])
                                 ) : (
                                   String(row[col])
@@ -179,73 +665,33 @@ export default function SQLEditorPage() {
                         ))}
                       </tbody>
                     </table>
-                    <div className="p-4 border-t border-gray-800 text-sm text-gray-400">
-                      {result.row_count} row{result.row_count !== 1 ? 's' : ''} returned
+                    <div style={s.rowCount}>
+                      {result.row_count} row{result.row_count !== 1 ? "s" : ""}{" "}
+                      returned
                     </div>
-                  </div>
+                  </>
                 ) : (
-                  <div className="p-6">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 bg-green-900/30 rounded-full flex items-center justify-center">
-                        <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
+                  <div style={s.successBox}>
+                    <div style={s.successIconWrap}>
+                      <CheckIcon />
+                    </div>
+                    <div>
+                      <div style={s.successTitle}>
+                        Query Executed Successfully
                       </div>
-                      <div>
-                        <p className="font-medium text-gray-100">Query Executed Successfully</p>
-                        <p className="text-sm text-gray-400">{result.message}</p>
-                      </div>
+                      <div style={s.successMsg}>{result.message}</div>
                     </div>
                   </div>
                 )
               ) : !error ? (
-                <div className="flex-1 flex items-center justify-center text-gray-400 p-8">
-                  <div className="text-center">
-                    <svg className="w-12 h-12 mx-auto mb-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                    </svg>
-                    <p>Enter a SQL query and click "Run Query" to see results</p>
-                  </div>
+                <div style={s.emptyResults}>
+                  <CodeIcon />
+                  <span style={s.emptyLabel}>
+                    Enter a SQL query and run it to see results
+                  </span>
                 </div>
               ) : null}
             </div>
-          </div>
-        </div>
-
-        {/* History Sidebar */}
-        <div className="w-72 bg-gray-900 rounded-xl border border-gray-800 flex flex-col">
-          <div className="p-4 border-b border-gray-800">
-            <h2 className="font-semibold text-gray-100">Query History</h2>
-          </div>
-          <div className="flex-1 overflow-y-auto p-2">
-            {history.length === 0 ? (
-              <div className="p-4 text-center text-gray-400 text-sm">
-                No queries yet
-              </div>
-            ) : (
-              <ul className="space-y-2">
-                {history.map((item, i) => (
-                  <li key={i}>
-                    <button
-                      onClick={() => setSql(item.sql)}
-                      className="w-full text-left p-3 rounded-lg hover:bg-gray-800 transition-colors"
-                    >
-                      <div className="flex items-center gap-2 mb-1">
-                        {item.success ? (
-                          <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                        ) : (
-                          <span className="w-2 h-2 rounded-full bg-red-500"></span>
-                        )}
-                        <span className="text-xs text-gray-400">
-                          {item.timestamp.toLocaleTimeString()}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-100 font-mono truncate">{item.sql}</p>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </div>
       </div>

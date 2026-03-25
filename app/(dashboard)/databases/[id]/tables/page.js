@@ -1,11 +1,338 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { useDatabaseStore, useExplorerStore } from '@/store';
-import { useAuth } from '@/contexts/AuthContext';
+import { useState, useEffect, useCallback } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useDatabaseStore, useExplorerStore } from "@/store";
+import { useAuth } from "@/contexts/AuthContext";
 
+/* ── Design tokens (mirrors CocoDB landing) ─────────────────── */
+const LIME = "#C8FF00";
+const TEAL = "#00FFD1";
+const MAUVE = "#A78BFA";
+const F = "'IBM Plex Mono', monospace";
+
+/* ── tiny helpers ───────────────────────────────────────────── */
+const Tag = ({ children, color = LIME }) => (
+  <span
+    style={{
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 4,
+      background: `${color}12`,
+      border: `1px solid ${color}30`,
+      color,
+      borderRadius: 6,
+      padding: "2px 8px",
+      fontSize: 9,
+      fontWeight: 700,
+      letterSpacing: 1.5,
+      textTransform: "uppercase",
+      fontFamily: F,
+    }}
+  >
+    {children}
+  </span>
+);
+
+const Dot = ({ color = LIME, pulse = false }) => (
+  <span
+    style={{
+      display: "inline-block",
+      width: 6,
+      height: 6,
+      borderRadius: "50%",
+      background: color,
+      flexShrink: 0,
+      boxShadow: pulse ? `0 0 0 3px ${color}25, 0 0 10px ${color}60` : "none",
+      animation: pulse ? "pulse 2s ease-in-out infinite" : "none",
+    }}
+  />
+);
+
+/* ── NULL badge ─────────────────────────────────────────────── */
+const NullBadge = () => (
+  <span
+    style={{
+      fontSize: 9,
+      color: "rgba(255,255,255,.18)",
+      fontFamily: F,
+      border: "1px solid rgba(255,255,255,.07)",
+      borderRadius: 4,
+      padding: "1px 6px",
+      letterSpacing: 1,
+    }}
+  >
+    NULL
+  </span>
+);
+
+/* ── PK badge ───────────────────────────────────────────────── */
+const PKBadge = () => (
+  <span
+    style={{
+      fontSize: 8,
+      color: LIME,
+      fontFamily: F,
+      fontWeight: 700,
+      border: `1px solid ${LIME}35`,
+      background: `${LIME}0a`,
+      borderRadius: 4,
+      padding: "1px 6px",
+      letterSpacing: 1,
+    }}
+  >
+    PK
+  </span>
+);
+
+/* ── Icon button ─────────────────────────────────────────────── */
+const IconBtn = ({ title, onClick, disabled, color, children, size = 30 }) => {
+  const [h, setH] = useState(false);
+  return (
+    <button
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      onMouseEnter={() => setH(true)}
+      onMouseLeave={() => setH(false)}
+      style={{
+        width: size,
+        height: size,
+        border: "none",
+        borderRadius: 8,
+        background: h
+          ? color
+            ? `${color}15`
+            : "rgba(255,255,255,.07)"
+          : "transparent",
+        color: h ? color || "rgba(255,255,255,.75)" : "rgba(255,255,255,.3)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+        transition: "all .18s",
+        flexShrink: 0,
+        opacity: disabled ? 0.35 : 1,
+      }}
+    >
+      {children}
+    </button>
+  );
+};
+
+/* ── Modal ───────────────────────────────────────────────────── */
+const Modal = ({ title, onClose, children, footer }) => (
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 1000,
+      background: "rgba(0,0,0,.65)",
+      backdropFilter: "blur(12px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+      animation: "fadeIn .2s ease",
+    }}
+  >
+    <div
+      style={{
+        background: "#0f0f0f",
+        border: "1px solid rgba(255,255,255,.07)",
+        borderRadius: 18,
+        width: "100%",
+        maxWidth: 480,
+        maxHeight: "82vh",
+        display: "flex",
+        flexDirection: "column",
+        boxShadow: `0 40px 100px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.04)`,
+        animation: "slideUp .28s cubic-bezier(.16,1,.3,1)",
+      }}
+    >
+      {/* header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "18px 22px",
+          borderBottom: "1px solid rgba(255,255,255,.05)",
+        }}
+      >
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: 700,
+            color: "#fff",
+            fontFamily: F,
+            letterSpacing: 0.3,
+          }}
+        >
+          {title}
+        </span>
+        <IconBtn title="Close" onClick={onClose} size={28}>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path
+              d="M1 1l12 12M13 1L1 13"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </IconBtn>
+      </div>
+      {/* body */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: "18px 22px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+        }}
+      >
+        {children}
+      </div>
+      {/* footer */}
+      {footer && (
+        <div
+          style={{
+            padding: "14px 22px",
+            borderTop: "1px solid rgba(255,255,255,.05)",
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 10,
+          }}
+        >
+          {footer}
+        </div>
+      )}
+    </div>
+  </div>
+);
+
+/* ── Field input ─────────────────────────────────────────────── */
+const FieldInput = ({
+  label,
+  type,
+  required,
+  placeholder,
+  value,
+  onChange,
+}) => (
+  <div>
+    <div
+      style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}
+    >
+      <span
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          color: "rgba(255,255,255,.55)",
+          fontFamily: F,
+        }}
+      >
+        {label}
+      </span>
+      {required && (
+        <span style={{ color: "#ff6b6b", fontSize: 10 }}>required</span>
+      )}
+      {type && (
+        <span
+          style={{
+            fontSize: 8,
+            color: "rgba(255,255,255,.2)",
+            fontFamily: F,
+            border: "1px solid rgba(255,255,255,.08)",
+            borderRadius: 3,
+            padding: "1px 5px",
+            letterSpacing: 0.8,
+          }}
+        >
+          {type}
+        </span>
+      )}
+    </div>
+    <input
+      type="text"
+      value={value ?? ""}
+      onChange={onChange}
+      placeholder={placeholder || (required ? "Required" : "NULL")}
+      style={{
+        width: "100%",
+        padding: "9px 12px",
+        fontFamily: F,
+        fontSize: 12,
+        background: "rgba(255,255,255,.04)",
+        border: "1px solid rgba(255,255,255,.08)",
+        borderRadius: 9,
+        color: "#fff",
+        outline: "none",
+        transition: "border-color .2s, box-shadow .2s",
+        boxSizing: "border-box",
+      }}
+      onFocus={(e) => {
+        e.target.style.borderColor = `${LIME}55`;
+        e.target.style.boxShadow = `0 0 0 3px ${LIME}0d`;
+      }}
+      onBlur={(e) => {
+        e.target.style.borderColor = "rgba(255,255,255,.08)";
+        e.target.style.boxShadow = "none";
+      }}
+    />
+  </div>
+);
+
+/* ── Pill button ─────────────────────────────────────────────── */
+const Btn = ({ children, onClick, disabled, variant = "ghost", color }) => {
+  const [h, setH] = useState(false);
+  const styles = {
+    primary: {
+      background: h ? "#d4ff1a" : LIME,
+      color: "#080808",
+      border: "none",
+    },
+    danger: {
+      background: h ? "#ff4040" : "#e63333",
+      color: "#fff",
+      border: "none",
+    },
+    ghost: {
+      background: h ? "rgba(255,255,255,.06)" : "transparent",
+      color: h ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.35)",
+      border: "1px solid rgba(255,255,255,.08)",
+    },
+  };
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      onMouseEnter={() => setH(true)}
+      onMouseLeave={() => setH(false)}
+      style={{
+        padding: "8px 18px",
+        borderRadius: 9,
+        fontFamily: F,
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: 0.5,
+        cursor: disabled ? "not-allowed" : "pointer",
+        transition: "all .18s",
+        opacity: disabled ? 0.5 : 1,
+        ...styles[variant],
+      }}
+    >
+      {children}
+    </button>
+  );
+};
+
+/* ══════════════════════════════════════════════════════════════
+   MAIN COMPONENT
+══════════════════════════════════════════════════════════════ */
 export default function TableBrowserPage() {
   const { id } = useParams();
   const { loading: authLoading } = useAuth();
@@ -30,352 +357,737 @@ export default function TableBrowserPage() {
     setSelectedTable,
   } = useExplorerStore();
 
-  const [activeTab, setActiveTab] = useState('data');
+  const [activeTab, setActiveTab] = useState("data");
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [editedData, setEditedData] = useState({});
   const [newRowData, setNewRowData] = useState({});
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [hoveredRow, setHoveredRow] = useState(null);
 
-  // Load initial data
   useEffect(() => {
-    if (!authLoading && id) {
-      loadData();
-    }
+    if (!authLoading && id) loadData();
   }, [authLoading, id]);
 
   const loadData = async () => {
     try {
       await fetchDatabase(id);
-      const tablesList = await fetchTables(id);
-      if (tablesList?.length > 0) {
-        await selectTable(tablesList[0].name);
-      }
+      const list = await fetchTables(id);
+      if (list?.length > 0) await selectTable(list[0].name);
     } catch (err) {
-      console.error('Failed to load data:', err);
+      console.error(err);
     }
   };
 
-  const selectTable = async (tableName) => {
-    setSelectedTable(tableName);
+  const selectTable = async (name) => {
+    setSelectedTable(name);
     setEditingRow(null);
     try {
       await Promise.all([
-        fetchTableSchema(id, tableName),
-        fetchTableData(id, tableName, { limit: 50, offset: 0 }),
+        fetchTableSchema(id, name),
+        fetchTableData(id, name, { limit: 50, offset: 0 }),
       ]);
     } catch (err) {
-      console.error('Failed to load table:', err);
+      console.error(err);
     }
   };
 
   const handleRefresh = async () => {
-    if (selectedTable) {
-      await refreshTableData(id, selectedTable);
-    }
+    if (selectedTable) await refreshTableData(id, selectedTable);
   };
 
-  // Get primary key column(s)
-  const getPrimaryKeyColumns = useCallback(() => {
-    return tableSchema?.columns?.filter(col => col.is_primary_key).map(col => col.name) || [];
-  }, [tableSchema]);
+  const getPKCols = useCallback(
+    () =>
+      tableSchema?.columns
+        ?.filter((c) => c.is_primary_key)
+        .map((c) => c.name) || [],
+    [tableSchema],
+  );
 
-  // Build where clause for a row based on primary key
-  const buildWhereClause = useCallback((row) => {
-    const pkColumns = getPrimaryKeyColumns();
-    if (pkColumns.length === 0) {
-      // Fallback: use all columns
-      const conditions = tableSchema?.columns?.map(col => `${col.name} = :${col.name}`).join(' AND ');
+  const buildWhere = useCallback(
+    (row) => {
+      const pks = getPKCols();
+      const cols = pks.length
+        ? pks
+        : tableSchema?.columns?.map((c) => c.name) || [];
+      const where = cols.map((c) => `${c} = :${c}`).join(" AND ");
       const params = {};
-      tableSchema?.columns?.forEach(col => {
-        params[col.name] = row[col.name];
+      cols.forEach((c) => {
+        params[c] = row[c];
       });
-      return { where: conditions, params };
-    }
-    const conditions = pkColumns.map(col => `${col} = :${col}`).join(' AND ');
-    const params = {};
-    pkColumns.forEach(col => {
-      params[col] = row[col];
-    });
-    return { where: conditions, params };
-  }, [tableSchema, getPrimaryKeyColumns]);
+      return { where, params };
+    },
+    [tableSchema, getPKCols],
+  );
 
-  // Handle add row
   const handleAddRow = async () => {
     try {
       await insertRow(id, selectedTable, newRowData);
       setShowAddModal(false);
       setNewRowData({});
     } catch (err) {
-      console.error('Failed to add row:', err);
+      console.error(err);
     }
   };
 
-  // Handle edit row
-  const startEditing = (rowIndex, row) => {
-    setEditingRow(rowIndex);
-    setEditedData({ ...row });
-  };
-
-  const cancelEditing = () => {
-    setEditingRow(null);
-    setEditedData({});
-  };
-
-  const saveEdit = async (originalRow) => {
+  const saveEdit = async (orig) => {
     try {
-      const { where, params } = buildWhereClause(originalRow);
-      // Only update changed fields
+      const { where, params } = buildWhere(orig);
       const updates = {};
-      Object.keys(editedData).forEach(key => {
-        if (editedData[key] !== originalRow[key]) {
-          updates[key] = editedData[key];
-        }
+      Object.keys(editedData).forEach((k) => {
+        if (editedData[k] !== orig[k]) updates[k] = editedData[k];
       });
-      if (Object.keys(updates).length > 0) {
+      if (Object.keys(updates).length > 0)
         await updateRow(id, selectedTable, updates, where, params);
-      }
       setEditingRow(null);
       setEditedData({});
     } catch (err) {
-      console.error('Failed to update row:', err);
+      console.error(err);
     }
   };
 
-  // Handle delete row
   const handleDelete = async (row) => {
     try {
-      const { where, params } = buildWhereClause(row);
+      const { where, params } = buildWhere(row);
       await deleteRow(id, selectedTable, where, params);
       setDeleteConfirm(null);
     } catch (err) {
-      console.error('Failed to delete row:', err);
+      console.error(err);
     }
   };
 
-  // Pagination
   const totalPages = Math.ceil(pagination.total / pagination.limit);
   const currentPage = Math.floor(pagination.offset / pagination.limit) + 1;
+  const goToPage = (p) =>
+    changePage(id, selectedTable, (p - 1) * pagination.limit);
 
-  const goToPage = (page) => {
-    const newOffset = (page - 1) * pagination.limit;
-    changePage(id, selectedTable, newOffset);
-  };
-
-  if (loading && tables.length === 0) {
+  /* ── loading screen ── */
+  if (loading && tables.length === 0)
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-sm text-gray-500">Loading tables...</p>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "60vh",
+          fontFamily: F,
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              border: `2px solid ${LIME}40`,
+              borderTopColor: LIME,
+              borderRadius: "50%",
+              animation: "spin 0.8s linear infinite",
+              margin: "0 auto 14px",
+            }}
+          />
+          <p
+            style={{
+              fontSize: 11,
+              color: "rgba(255,255,255,.2)",
+              letterSpacing: 2,
+            }}
+          >
+            LOADING TABLES
+          </p>
         </div>
       </div>
     );
-  }
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm mb-4">
-        <Link href="/databases" className="text-gray-500 hover:text-gray-100 transition-colors">
-          Databases
-        </Link>
-        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <Link href={`/databases/${id}`} className="text-gray-500 hover:text-gray-100 transition-colors">
-          {currentDatabase?.db_name || 'Database'}
-        </Link>
-        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <span className="text-gray-100 font-medium">Tables</span>
-      </div>
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&display=swap');
+        *,*::before,*::after{box-sizing:border-box}
+        ::-webkit-scrollbar{width:3px;height:3px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:rgba(200,255,0,.2);border-radius:4px}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        @keyframes pulse{0%,100%{box-shadow:0 0 0 3px ${LIME}25,0 0 10px ${LIME}60}50%{box-shadow:0 0 0 5px ${LIME}12,0 0 18px ${LIME}30}}
+        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+        @keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+        .tbl-row:hover td{background:rgba(200,255,0,.022)!important}
+        .tbl-row.editing td{background:rgba(200,255,0,.035)!important}
+        .tab-btn{padding:6px 16px;border-radius:8px;border:none;font-family:${F};font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all .2s;background:transparent;color:rgba(255,255,255,.3)}
+        .tab-btn.active{background:rgba(200,255,0,.1);color:${LIME};border:1px solid rgba(200,255,0,.2)}
+        .tab-btn:hover:not(.active){color:rgba(255,255,255,.6);background:rgba(255,255,255,.04)}
+        .tbl-cell{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle;white-space:nowrap;font-family:${F};font-size:11px;color:rgba(255,255,255,.5);transition:background .15s}
+        .tbl-head{padding:10px 14px;font-family:${F};font-size:9px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:rgba(255,255,255,.2);border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap;background:#0a0a0a;position:sticky;top:0;z-index:5}
+        .schema-row:hover td{background:rgba(255,255,255,.025)!important}
+        .table-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;transition:all .2s;border:1px solid transparent;text-align:left;background:transparent;width:100%}
+        .table-item:hover{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.06)}
+        .table-item.active{background:rgba(200,255,0,.06);border-color:rgba(200,255,0,.18)}
+        .inline-input{width:100%;padding:5px 8px;font-family:${F};font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(200,255,0,.3);border-radius:6px;color:#fff;outline:none;box-shadow:0 0 0 3px rgba(200,255,0,.07)}
+        .breadcrumb-link{color:rgba(255,255,255,.22);font-size:11px;letter-spacing:.5px;text-decoration:none;font-family:${F};transition:color .2s}
+        .breadcrumb-link:hover{color:rgba(255,255,255,.55)}
+      `}</style>
 
-      <div className="flex-1 flex gap-4 min-h-0">
-        {/* Sidebar - Tables List */}
-        <div className="w-56 lg:w-64 bg-gray-900 rounded-xl border border-gray-800 flex flex-col flex-shrink-0">
-          <div className="p-4 border-b border-gray-800">
-            <h2 className="font-semibold text-gray-100">Tables</h2>
-            <p className="text-xs text-gray-500 mt-0.5">{tables.length} tables</p>
-          </div>
-          <div className="flex-1 overflow-y-auto p-2">
-            {tables.length === 0 ? (
-              <div className="p-4 text-center text-gray-500 text-sm">
-                No tables found
-              </div>
-            ) : (
-              <ul className="space-y-1">
-                {tables.map((table) => (
-                  <li key={table.name}>
-                    <button
-                      onClick={() => selectTable(table.name)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all text-left ${
-                        selectedTable === table.name
-                          ? 'bg-primary/10 text-primary'
-                          : 'hover:bg-gray-800 text-gray-300'
-                      }`}
-                    >
-                      <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium truncate text-sm">{table.name}</p>
-                        <p className="text-xs text-gray-400">
-                          {table.row_count?.toLocaleString() || 0} rows
-                        </p>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "calc(100vh - 8rem)",
+          gap: 0,
+        }}
+      >
+        {/* ── Breadcrumb bar ── */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            marginBottom: 20,
+            flexShrink: 0,
+          }}
+        >
+          <Link href="/databases" className="breadcrumb-link">
+            Databases
+          </Link>
+          <span style={{ color: "rgba(255,255,255,.12)", fontSize: 11 }}>
+            ›
+          </span>
+          <Link href={`/databases/${id}`} className="breadcrumb-link">
+            {currentDatabase?.db_name || "Database"}
+          </Link>
+          <span style={{ color: "rgba(255,255,255,.12)", fontSize: 11 }}>
+            ›
+          </span>
+          <span
+            style={{
+              fontSize: 11,
+              color: "rgba(255,255,255,.5)",
+              fontFamily: F,
+              letterSpacing: 0.5,
+            }}
+          >
+            Table Browser
+          </span>
         </div>
 
-        {/* Main Content */}
-        <div className="flex-1 bg-gray-900 rounded-xl border border-gray-800 flex flex-col min-w-0 overflow-hidden">
-          {selectedTable && tableSchema ? (
-            <>
-              {/* Table Header */}
-              <div className="p-4 border-b border-gray-800">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-semibold text-gray-100">{selectedTable}</h2>
-                    <p className="text-sm text-gray-500">
-                      {tableSchema.row_count?.toLocaleString() || 0} rows • {tableSchema.columns?.length || 0} columns
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleRefresh}
-                      disabled={loading}
-                      className="p-2 text-gray-500 hover:text-gray-300 hover:bg-gray-800 rounded-lg transition-colors disabled:opacity-50"
-                      title="Refresh"
-                    >
-                      <svg className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                    </button>
-                    <button
-                      onClick={() => setShowAddModal(true)}
-                      className="inline-flex items-center gap-2 px-3 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                      </svg>
-                      Add Row
-                    </button>
-                  </div>
-                </div>
+        {/* ── Main layout ── */}
+        <div style={{ display: "flex", gap: 14, flex: 1, minHeight: 0 }}>
+          {/* ════ SIDEBAR ════ */}
+          <div
+            style={{
+              width: 220,
+              flexShrink: 0,
+              display: "flex",
+              flexDirection: "column",
+              background: "#0d0d0d",
+              border: "1px solid rgba(255,255,255,.06)",
+              borderRadius: 16,
+              overflow: "hidden",
+            }}
+          >
+            {/* sidebar header */}
+            <div
+              style={{
+                padding: "14px 16px 12px",
+                borderBottom: "1px solid rgba(255,255,255,.05)",
+                background: "rgba(255,255,255,.015)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    letterSpacing: 2.5,
+                    color: "rgba(255,255,255,.2)",
+                    fontFamily: F,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Tables
+                </span>
+                <Tag color={TEAL}>{tables.length}</Tag>
+              </div>
+            </div>
 
-                {/* Tabs */}
-                <div className="flex items-center gap-1 mt-4">
-                  {['data', 'schema', 'indexes'].map((tab) => (
+            {/* table list */}
+            <div style={{ flex: 1, overflowY: "auto", padding: 8 }}>
+              {tables.length === 0 ? (
+                <div style={{ padding: "24px 12px", textAlign: "center" }}>
+                  <div style={{ fontSize: 22, marginBottom: 8, opacity: 0.3 }}>
+                    ◻
+                  </div>
+                  <p
+                    style={{
+                      fontSize: 10,
+                      color: "rgba(255,255,255,.2)",
+                      fontFamily: F,
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    No tables found
+                  </p>
+                </div>
+              ) : (
+                <div
+                  style={{ display: "flex", flexDirection: "column", gap: 2 }}
+                >
+                  {tables.map((t) => (
                     <button
-                      key={tab}
-                      onClick={() => setActiveTab(tab)}
-                      className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors capitalize ${
-                        activeTab === tab
-                          ? 'bg-gray-800 text-gray-100'
-                          : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800'
-                      }`}
+                      key={t.name}
+                      onClick={() => selectTable(t.name)}
+                      className={`table-item ${selectedTable === t.name ? "active" : ""}`}
                     >
-                      {tab}
+                      {/* table icon */}
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        style={{
+                          flexShrink: 0,
+                          opacity: selectedTable === t.name ? 1 : 0.35,
+                        }}
+                      >
+                        <rect
+                          x="1"
+                          y="1"
+                          width="14"
+                          height="14"
+                          rx="2"
+                          stroke={
+                            selectedTable === t.name ? LIME : "currentColor"
+                          }
+                          strokeWidth="1.2"
+                        />
+                        <line
+                          x1="1"
+                          y1="5.5"
+                          x2="15"
+                          y2="5.5"
+                          stroke={
+                            selectedTable === t.name ? LIME : "currentColor"
+                          }
+                          strokeWidth="1"
+                        />
+                        <line
+                          x1="5.5"
+                          y1="5.5"
+                          x2="5.5"
+                          y2="15"
+                          stroke={
+                            selectedTable === t.name ? LIME : "currentColor"
+                          }
+                          strokeWidth="1"
+                        />
+                      </svg>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <p
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            letterSpacing: 0.3,
+                            color:
+                              selectedTable === t.name
+                                ? LIME
+                                : "rgba(255,255,255,.55)",
+                            fontFamily: F,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            marginBottom: 1,
+                          }}
+                        >
+                          {t.name}
+                        </p>
+                        <p
+                          style={{
+                            fontSize: 9,
+                            color: "rgba(255,255,255,.2)",
+                            fontFamily: F,
+                          }}
+                        >
+                          {(t.row_count || 0).toLocaleString()} rows
+                        </p>
+                      </div>
+                      {selectedTable === t.name && <Dot color={LIME} pulse />}
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Error display */}
-              {error && (
-                <div className="mx-4 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-gray-300">
-                  {error}
-                </div>
               )}
+            </div>
+          </div>
 
-              {/* Tab Content */}
-              <div className="flex-1 overflow-auto">
-                {activeTab === 'data' && tableData && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 bg-gray-800 z-10">
+          {/* ════ CONTENT PANEL ════ */}
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              display: "flex",
+              flexDirection: "column",
+              background: "#0d0d0d",
+              border: "1px solid rgba(255,255,255,.06)",
+              borderRadius: 16,
+              overflow: "hidden",
+            }}
+          >
+            {selectedTable && tableSchema ? (
+              <>
+                {/* ── Panel header ── */}
+                <div
+                  style={{
+                    padding: "16px 20px 0",
+                    borderBottom: "1px solid rgba(255,255,255,.05)",
+                    background: "rgba(255,255,255,.01)",
+                    flexShrink: 0,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
+                      marginBottom: 14,
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <h2
+                          style={{
+                            fontSize: 16,
+                            fontWeight: 700,
+                            color: "#fff",
+                            fontFamily: F,
+                            letterSpacing: -0.3,
+                            margin: 0,
+                          }}
+                        >
+                          {selectedTable}
+                        </h2>
+                        <Tag color={LIME}>ACTIVE</Tag>
+                      </div>
+                      <p
+                        style={{
+                          fontSize: 10,
+                          color: "rgba(255,255,255,.22)",
+                          fontFamily: F,
+                          margin: 0,
+                          letterSpacing: 0.4,
+                        }}
+                      >
+                        {(tableSchema.row_count || 0).toLocaleString()} rows
+                        &nbsp;·&nbsp; {tableSchema.columns?.length || 0} columns
+                        {tableSchema.columns?.some((c) => c.is_primary_key) && (
+                          <span style={{ color: `${LIME}60` }}>
+                            {" "}
+                            &nbsp;·&nbsp; PK indexed
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: 6 }}
+                    >
+                      <IconBtn
+                        title="Refresh"
+                        onClick={handleRefresh}
+                        disabled={loading}
+                      >
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          style={{
+                            animation: loading
+                              ? "spin .8s linear infinite"
+                              : "none",
+                          }}
+                        >
+                          <path
+                            d="M13.5 2.5C12.1 1 10.2.2 8 .2 3.7.2.2 3.7.2 8s3.5 7.8 7.8 7.8c3.6 0 6.6-2.4 7.5-5.8"
+                            stroke="currentColor"
+                            strokeWidth="1.4"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            d="M13.5 2.5V6h-3.5"
+                            stroke="currentColor"
+                            strokeWidth="1.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </IconBtn>
+                      <button
+                        onClick={() => setShowAddModal(true)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          background: LIME,
+                          color: "#080808",
+                          border: "none",
+                          borderRadius: 9,
+                          padding: "8px 16px",
+                          fontFamily: F,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          letterSpacing: 1,
+                          cursor: "pointer",
+                          transition: "all .18s",
+                        }}
+                        onMouseEnter={(e) =>
+                          (e.currentTarget.style.background = "#d4ff1a")
+                        }
+                        onMouseLeave={(e) =>
+                          (e.currentTarget.style.background = LIME)
+                        }
+                      >
+                        <svg
+                          width="11"
+                          height="11"
+                          viewBox="0 0 11 11"
+                          fill="none"
+                        >
+                          <path
+                            d="M5.5 1v9M1 5.5h9"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        ADD ROW
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Tabs */}
+                  <div style={{ display: "flex", gap: 4, paddingBottom: 0 }}>
+                    {["data", "schema", "indexes"].map((tab) => (
+                      <button
+                        key={tab}
+                        className={`tab-btn ${activeTab === tab ? "active" : ""}`}
+                        onClick={() => setActiveTab(tab)}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* ── Error bar ── */}
+                {error && (
+                  <div
+                    style={{
+                      margin: "10px 16px 0",
+                      padding: "10px 14px",
+                      background: "rgba(255,80,80,.08)",
+                      border: "1px solid rgba(255,80,80,.18)",
+                      borderRadius: 10,
+                      fontSize: 11,
+                      color: "rgba(255,120,120,.8)",
+                      fontFamily: F,
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
+
+                {/* ── Tab body ── */}
+                <div
+                  style={{ flex: 1, overflow: "auto", position: "relative" }}
+                >
+                  {/* DATA TAB */}
+                  {activeTab === "data" && tableData && (
+                    <table
+                      style={{ width: "100%", borderCollapse: "collapse" }}
+                    >
+                      <thead>
                         <tr>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800 w-24">
-                            Actions
+                          <th className="tbl-head" style={{ width: 70 }}>
+                            ACT
                           </th>
                           {tableData.columns?.map((col) => (
-                            <th key={col} className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800 whitespace-nowrap">
-                              {col}
+                            <th key={col} className="tbl-head">
+                              <span
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                }}
+                              >
+                                {col}
+                                {tableSchema.columns?.find(
+                                  (c) => c.name === col,
+                                )?.is_primary_key && <PKBadge />}
+                              </span>
                             </th>
                           ))}
                         </tr>
                       </thead>
                       <tbody>
-                        {tableData.rows?.map((row, rowIndex) => (
-                          <tr key={rowIndex} className="group hover:bg-gray-800">
-                            <td className="px-4 py-2 border-b border-gray-800">
-                              {editingRow === rowIndex ? (
-                                <div className="flex items-center gap-1">
-                                  <button
+                        {tableData.rows?.map((row, ri) => (
+                          <tr
+                            key={ri}
+                            className={`tbl-row ${editingRow === ri ? "editing" : ""}`}
+                            onMouseEnter={() => setHoveredRow(ri)}
+                            onMouseLeave={() => setHoveredRow(null)}
+                          >
+                            {/* actions cell */}
+                            <td
+                              className="tbl-cell"
+                              style={{ width: 70, padding: "8px 10px" }}
+                            >
+                              {editingRow === ri ? (
+                                <div style={{ display: "flex", gap: 3 }}>
+                                  <IconBtn
+                                    title="Save"
                                     onClick={() => saveEdit(row)}
                                     disabled={saving}
-                                    className="p-1.5 text-gray-400 hover:bg-gray-700 hover:text-green-400 rounded transition-colors disabled:opacity-50"
-                                    title="Save"
+                                    color={LIME}
+                                    size={26}
                                   >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    <svg
+                                      width="12"
+                                      height="12"
+                                      viewBox="0 0 12 12"
+                                      fill="none"
+                                    >
+                                      <path
+                                        d="M1.5 6.5l3 3 6-6"
+                                        stroke="currentColor"
+                                        strokeWidth="1.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
                                     </svg>
-                                  </button>
-                                  <button
-                                    onClick={cancelEditing}
-                                    className="p-1.5 text-gray-500 hover:bg-gray-800 rounded transition-colors"
+                                  </IconBtn>
+                                  <IconBtn
                                     title="Cancel"
+                                    onClick={() => {
+                                      setEditingRow(null);
+                                      setEditedData({});
+                                    }}
+                                    size={26}
+                                    color="#ff6b6b"
                                   >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    <svg
+                                      width="11"
+                                      height="11"
+                                      viewBox="0 0 11 11"
+                                      fill="none"
+                                    >
+                                      <path
+                                        d="M1 1l9 9M10 1L1 10"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                      />
                                     </svg>
-                                  </button>
+                                  </IconBtn>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <button
-                                    onClick={() => startEditing(rowIndex, row)}
-                                    className="p-1.5 text-gray-400 hover:bg-gray-700 hover:text-blue-400 rounded transition-colors"
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: 3,
+                                    opacity: hoveredRow === ri ? 1 : 0,
+                                    transition: "opacity .15s",
+                                  }}
+                                >
+                                  <IconBtn
                                     title="Edit"
+                                    onClick={() => {
+                                      setEditingRow(ri);
+                                      setEditedData({ ...row });
+                                    }}
+                                    size={26}
+                                    color={TEAL}
                                   >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    <svg
+                                      width="11"
+                                      height="11"
+                                      viewBox="0 0 11 11"
+                                      fill="none"
+                                    >
+                                      <path
+                                        d="M7.5 1.5l2 2L3 10H1V8L7.5 1.5z"
+                                        stroke="currentColor"
+                                        strokeWidth="1.3"
+                                        strokeLinejoin="round"
+                                      />
                                     </svg>
-                                  </button>
-                                  <button
-                                    onClick={() => setDeleteConfirm(rowIndex)}
-                                    className="p-1.5 text-gray-400 hover:bg-gray-700 hover:text-red-400 rounded transition-colors"
+                                  </IconBtn>
+                                  <IconBtn
                                     title="Delete"
+                                    onClick={() => setDeleteConfirm(ri)}
+                                    size={26}
+                                    color="#ff6b6b"
                                   >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    <svg
+                                      width="11"
+                                      height="11"
+                                      viewBox="0 0 11 11"
+                                      fill="none"
+                                    >
+                                      <path
+                                        d="M1.5 3h8M4 3V2h3v1M2.5 3l.5 7h5l.5-7"
+                                        stroke="currentColor"
+                                        strokeWidth="1.3"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
                                     </svg>
-                                  </button>
+                                  </IconBtn>
                                 </div>
                               )}
                             </td>
                             {tableData.columns?.map((col) => (
-                              <td key={col} className="px-4 py-2 border-b border-gray-800">
-                                {editingRow === rowIndex ? (
+                              <td key={col} className="tbl-cell">
+                                {editingRow === ri ? (
                                   <input
+                                    className="inline-input"
                                     type="text"
-                                    value={editedData[col] ?? ''}
-                                    onChange={(e) => setEditedData({ ...editedData, [col]: e.target.value || null })}
-                                    className="w-full px-2 py-1 text-sm border border-gray-700 rounded bg-gray-800 text-gray-100 placeholder-gray-500 focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none"
+                                    value={editedData[col] ?? ""}
+                                    onChange={(e) =>
+                                      setEditedData({
+                                        ...editedData,
+                                        [col]: e.target.value || null,
+                                      })
+                                    }
                                     placeholder="NULL"
                                   />
                                 ) : row[col] === null ? (
-                                  <span className="text-gray-400 italic">NULL</span>
-                                ) : typeof row[col] === 'object' ? (
-                                  <span className="font-mono text-xs text-gray-400">{JSON.stringify(row[col])}</span>
+                                  <NullBadge />
+                                ) : typeof row[col] === "object" ? (
+                                  <span
+                                    style={{
+                                      fontSize: 10,
+                                      color: `${MAUVE}90`,
+                                      fontFamily: F,
+                                    }}
+                                  >
+                                    {JSON.stringify(row[col]).slice(0, 60)}
+                                  </span>
                                 ) : (
-                                  <span className="text-gray-300">{String(row[col])}</span>
+                                  <span
+                                    style={{ color: "rgba(255,255,255,.65)" }}
+                                  >
+                                    {String(row[col])}
+                                  </span>
                                 )}
                               </td>
                             ))}
@@ -383,261 +1095,491 @@ export default function TableBrowserPage() {
                         ))}
                         {tableData.rows?.length === 0 && (
                           <tr>
-                            <td colSpan={(tableData.columns?.length || 0) + 1} className="px-4 py-12 text-center text-gray-500">
-                              No data in this table
+                            <td
+                              colSpan={(tableData.columns?.length || 0) + 1}
+                              style={{
+                                padding: "60px 20px",
+                                textAlign: "center",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  fontSize: 28,
+                                  opacity: 0.15,
+                                  marginBottom: 12,
+                                }}
+                              >
+                                ◻◻
+                              </div>
+                              <p
+                                style={{
+                                  fontSize: 11,
+                                  color: "rgba(255,255,255,.2)",
+                                  fontFamily: F,
+                                  letterSpacing: 1,
+                                }}
+                              >
+                                TABLE IS EMPTY
+                              </p>
+                              <p
+                                style={{
+                                  fontSize: 10,
+                                  color: "rgba(255,255,255,.1)",
+                                  fontFamily: F,
+                                  marginTop: 4,
+                                }}
+                              >
+                                Add the first row to get started
+                              </p>
                             </td>
                           </tr>
                         )}
                       </tbody>
                     </table>
-                  </div>
-                )}
+                  )}
 
-                {activeTab === 'schema' && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 bg-gray-800">
+                  {/* SCHEMA TAB */}
+                  {activeTab === "schema" && (
+                    <table
+                      style={{ width: "100%", borderCollapse: "collapse" }}
+                    >
+                      <thead>
                         <tr>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Column</th>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Type</th>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Nullable</th>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Default</th>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Key</th>
+                          {["Column", "Type", "Nullable", "Default", "Key"].map(
+                            (h) => (
+                              <th key={h} className="tbl-head">
+                                {h}
+                              </th>
+                            ),
+                          )}
                         </tr>
                       </thead>
                       <tbody>
                         {tableSchema.columns?.map((col) => (
-                          <tr key={col.name} className="hover:bg-gray-800">
-                            <td className="px-4 py-3 border-b border-gray-800 font-medium text-gray-100">{col.name}</td>
-                            <td className="px-4 py-3 border-b border-gray-800">
-                              <span className="font-mono text-xs bg-gray-800 px-2 py-1 rounded text-gray-400">
-                                {col.data_type}{col.max_length ? `(${col.max_length})` : ''}
+                          <tr key={col.name} className="schema-row">
+                            <td className="tbl-cell">
+                              <span style={{ color: "#fff", fontWeight: 600 }}>
+                                {col.name}
                               </span>
                             </td>
-                            <td className="px-4 py-3 border-b border-gray-800">
-                              <span className={`text-xs font-medium ${col.is_nullable ? 'text-gray-400' : 'text-gray-500'}`}>
-                                {col.is_nullable ? 'Yes' : 'No'}
+                            <td className="tbl-cell">
+                              <span
+                                style={{
+                                  background: "rgba(0,255,209,.07)",
+                                  border: `1px solid ${TEAL}20`,
+                                  color: `${TEAL}bb`,
+                                  borderRadius: 5,
+                                  padding: "2px 8px",
+                                  fontSize: 10,
+                                  fontFamily: F,
+                                }}
+                              >
+                                {col.data_type}
+                                {col.max_length ? `(${col.max_length})` : ""}
                               </span>
                             </td>
-                            <td className="px-4 py-3 border-b border-gray-800">
+                            <td className="tbl-cell">
+                              <span
+                                style={{
+                                  fontSize: 9,
+                                  fontWeight: 700,
+                                  letterSpacing: 1,
+                                  color: col.is_nullable
+                                    ? "rgba(255,255,255,.25)"
+                                    : "rgba(255,100,100,.5)",
+                                }}
+                              >
+                                {col.is_nullable ? "YES" : "NO"}
+                              </span>
+                            </td>
+                            <td className="tbl-cell">
                               {col.default_value ? (
-                                <span className="font-mono text-xs text-gray-400">{col.default_value}</span>
+                                <span
+                                  style={{ color: `${MAUVE}80`, fontSize: 10 }}
+                                >
+                                  {col.default_value}
+                                </span>
                               ) : (
-                                <span className="text-gray-500">-</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 border-b border-gray-800">
-                              {col.is_primary_key && (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-800 text-gray-300">
-                                  PK
+                                <span
+                                  style={{
+                                    color: "rgba(255,255,255,.12)",
+                                    fontSize: 10,
+                                  }}
+                                >
+                                  —
                                 </span>
                               )}
+                            </td>
+                            <td className="tbl-cell">
+                              {col.is_primary_key && <PKBadge />}
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
-                  </div>
-                )}
+                  )}
 
-                {activeTab === 'indexes' && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="sticky top-0 bg-gray-800">
+                  {/* INDEXES TAB */}
+                  {activeTab === "indexes" && (
+                    <table
+                      style={{ width: "100%", borderCollapse: "collapse" }}
+                    >
+                      <thead>
                         <tr>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Name</th>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Columns</th>
-                          <th className="text-left px-4 py-3 font-medium text-gray-500 border-b border-gray-800">Type</th>
+                          {["Index Name", "Columns", "Type"].map((h) => (
+                            <th key={h} className="tbl-head">
+                              {h}
+                            </th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
                         {tableSchema.indexes?.map((idx) => (
-                          <tr key={idx.name} className="hover:bg-gray-800">
-                            <td className="px-4 py-3 border-b border-gray-800 font-medium text-gray-100">{idx.name}</td>
-                            <td className="px-4 py-3 border-b border-gray-800">
-                              <span className="font-mono text-xs text-gray-400">{idx.columns?.join(', ')}</span>
+                          <tr key={idx.name} className="schema-row">
+                            <td className="tbl-cell">
+                              <span style={{ color: "#fff", fontWeight: 600 }}>
+                                {idx.name}
+                              </span>
                             </td>
-                            <td className="px-4 py-3 border-b border-gray-800">
-                              <div className="flex items-center gap-2">
-                                {idx.is_primary && (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-800 text-gray-300">
-                                    Primary
-                                  </span>
-                                )}
-                                {idx.is_unique && !idx.is_primary && (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-800 text-gray-300">
-                                    Unique
-                                  </span>
-                                )}
-                                {!idx.is_unique && !idx.is_primary && (
-                                  <span className="text-gray-500 text-xs">Index</span>
-                                )}
-                              </div>
+                            <td className="tbl-cell">
+                              <span
+                                style={{ color: `${TEAL}80`, fontSize: 10 }}
+                              >
+                                {idx.columns?.join(", ")}
+                              </span>
+                            </td>
+                            <td className="tbl-cell">
+                              {idx.is_primary ? (
+                                <Tag color={LIME}>Primary</Tag>
+                              ) : idx.is_unique ? (
+                                <Tag color={MAUVE}>Unique</Tag>
+                              ) : (
+                                <Tag color="rgba(255,255,255,.3)">Index</Tag>
+                              )}
                             </td>
                           </tr>
                         ))}
-                        {(!tableSchema.indexes || tableSchema.indexes.length === 0) && (
+                        {(!tableSchema.indexes ||
+                          tableSchema.indexes.length === 0) && (
                           <tr>
-                            <td colSpan={3} className="px-4 py-12 text-center text-gray-500">
-                              No indexes on this table
+                            <td
+                              colSpan={3}
+                              style={{
+                                padding: "50px 20px",
+                                textAlign: "center",
+                              }}
+                            >
+                              <p
+                                style={{
+                                  fontSize: 11,
+                                  color: "rgba(255,255,255,.15)",
+                                  fontFamily: F,
+                                  letterSpacing: 1,
+                                }}
+                              >
+                                NO INDEXES
+                              </p>
                             </td>
                           </tr>
                         )}
                       </tbody>
                     </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Pagination */}
-              {activeTab === 'data' && tableData && pagination.total > pagination.limit && (
-                <div className="p-4 border-t border-gray-800 flex items-center justify-between">
-                  <p className="text-sm text-gray-500">
-                    Showing {pagination.offset + 1} - {Math.min(pagination.offset + pagination.limit, pagination.total)} of {pagination.total.toLocaleString()}
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => goToPage(1)}
-                      disabled={currentPage === 1}
-                      className="p-2 text-gray-500 hover:bg-gray-800 rounded disabled:opacity-50 disabled:hover:bg-transparent"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-                      </svg>
-                    </button>
-                    <button
-                      onClick={() => goToPage(currentPage - 1)}
-                      disabled={currentPage === 1}
-                      className="p-2 text-gray-500 hover:bg-gray-800 rounded disabled:opacity-50 disabled:hover:bg-transparent"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                      </svg>
-                    </button>
-                    <span className="px-3 py-1 text-sm text-gray-300">
-                      Page {currentPage} of {totalPages}
-                    </span>
-                    <button
-                      onClick={() => goToPage(currentPage + 1)}
-                      disabled={currentPage === totalPages}
-                      className="p-2 text-gray-500 hover:bg-gray-800 rounded disabled:opacity-50 disabled:hover:bg-transparent"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </button>
-                    <button
-                      onClick={() => goToPage(totalPages)}
-                      disabled={currentPage === totalPages}
-                      className="p-2 text-gray-500 hover:bg-gray-800 rounded disabled:opacity-50 disabled:hover:bg-transparent"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-                      </svg>
-                    </button>
-                  </div>
+                  )}
                 </div>
-              )}
-            </>
-          ) : (
-            <div className="flex-1 flex items-center justify-center text-gray-500">
-              Select a table to view its data
-            </div>
-          )}
+
+                {/* ── Pagination ── */}
+                {activeTab === "data" &&
+                  tableData &&
+                  pagination.total > pagination.limit && (
+                    <div
+                      style={{
+                        padding: "12px 20px",
+                        borderTop: "1px solid rgba(255,255,255,.05)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        background: "rgba(255,255,255,.01)",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 10,
+                          color: "rgba(255,255,255,.2)",
+                          fontFamily: F,
+                          letterSpacing: 0.5,
+                        }}
+                      >
+                        {pagination.offset + 1}–
+                        {Math.min(
+                          pagination.offset + pagination.limit,
+                          pagination.total,
+                        )}
+                        <span style={{ color: "rgba(255,255,255,.1)" }}>
+                          {" "}
+                          / {pagination.total.toLocaleString()} rows
+                        </span>
+                      </span>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        {[
+                          { label: "«", page: 1, disabled: currentPage === 1 },
+                          {
+                            label: "‹",
+                            page: currentPage - 1,
+                            disabled: currentPage === 1,
+                          },
+                        ].map(({ label, page, disabled }) => (
+                          <IconBtn
+                            key={label}
+                            onClick={() => goToPage(page)}
+                            disabled={disabled}
+                            size={28}
+                          >
+                            <span style={{ fontFamily: F, fontSize: 13 }}>
+                              {label}
+                            </span>
+                          </IconBtn>
+                        ))}
+                        <span
+                          style={{
+                            padding: "4px 14px",
+                            background: `${LIME}0f`,
+                            border: `1px solid ${LIME}20`,
+                            borderRadius: 7,
+                            fontSize: 10,
+                            color: LIME,
+                            fontFamily: F,
+                            fontWeight: 700,
+                            letterSpacing: 0.5,
+                          }}
+                        >
+                          {currentPage}{" "}
+                          <span style={{ color: `${LIME}50` }}>
+                            / {totalPages}
+                          </span>
+                        </span>
+                        {[
+                          {
+                            label: "›",
+                            page: currentPage + 1,
+                            disabled: currentPage === totalPages,
+                          },
+                          {
+                            label: "»",
+                            page: totalPages,
+                            disabled: currentPage === totalPages,
+                          },
+                        ].map(({ label, page, disabled }) => (
+                          <IconBtn
+                            key={label}
+                            onClick={() => goToPage(page)}
+                            disabled={disabled}
+                            size={28}
+                          >
+                            <span style={{ fontFamily: F, fontSize: 13 }}>
+                              {label}
+                            </span>
+                          </IconBtn>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+              </>
+            ) : (
+              /* empty state */
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexDirection: "column",
+                  gap: 12,
+                }}
+              >
+                <svg
+                  width="48"
+                  height="48"
+                  viewBox="0 0 48 48"
+                  fill="none"
+                  style={{ opacity: 0.12 }}
+                >
+                  <rect
+                    x="4"
+                    y="4"
+                    width="40"
+                    height="40"
+                    rx="6"
+                    stroke="white"
+                    strokeWidth="2"
+                  />
+                  <line
+                    x1="4"
+                    y1="16"
+                    x2="44"
+                    y2="16"
+                    stroke="white"
+                    strokeWidth="1.5"
+                  />
+                  <line
+                    x1="16"
+                    y1="16"
+                    x2="16"
+                    y2="44"
+                    stroke="white"
+                    strokeWidth="1.5"
+                  />
+                </svg>
+                <p
+                  style={{
+                    fontSize: 11,
+                    color: "rgba(255,255,255,.18)",
+                    fontFamily: F,
+                    letterSpacing: 1.5,
+                  }}
+                >
+                  SELECT A TABLE
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Add Row Modal */}
+      {/* ════ ADD ROW MODAL ════ */}
       {showAddModal && tableSchema && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col">
-            <div className="p-4 border-b border-gray-800 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-100">Add New Row</h3>
-              <button
+        <Modal
+          title={`Insert into ${selectedTable}`}
+          onClose={() => {
+            setShowAddModal(false);
+            setNewRowData({});
+          }}
+          footer={
+            <>
+              <Btn
+                variant="ghost"
                 onClick={() => {
                   setShowAddModal(false);
                   setNewRowData({});
                 }}
-                className="p-1.5 text-gray-500 hover:bg-gray-800 rounded-lg transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div className="p-4 overflow-y-auto flex-1 space-y-4">
-              {tableSchema.columns?.map((col) => (
-                <div key={col.name}>
-                  <label className="block text-sm font-medium text-gray-300 mb-1">
-                    {col.name}
-                    {!col.is_nullable && <span className="text-red-500 ml-1">*</span>}
-                    <span className="ml-2 font-normal text-gray-400 text-xs">{col.data_type}</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={newRowData[col.name] ?? ''}
-                    onChange={(e) => setNewRowData({ ...newRowData, [col.name]: e.target.value || null })}
-                    placeholder={col.default_value ? `Default: ${col.default_value}` : col.is_nullable ? 'NULL' : 'Required'}
-                    className="w-full px-3 py-2 text-sm border border-gray-700 bg-gray-800 text-gray-100 placeholder-gray-500 rounded-lg focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-all"
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="p-4 border-t border-gray-800 flex items-center justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowAddModal(false);
-                  setNewRowData({});
-                }}
-                className="px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 rounded-lg transition-colors"
               >
                 Cancel
-              </button>
-              <button
-                onClick={handleAddRow}
-                disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors disabled:opacity-50"
-              >
-                {saving ? 'Adding...' : 'Add Row'}
-              </button>
-            </div>
-          </div>
-        </div>
+              </Btn>
+              <Btn variant="primary" onClick={handleAddRow} disabled={saving}>
+                {saving ? "Inserting…" : "Insert Row →"}
+              </Btn>
+            </>
+          }
+        >
+          {tableSchema.columns?.map((col) => (
+            <FieldInput
+              key={col.name}
+              label={col.name}
+              type={col.data_type}
+              required={!col.is_nullable}
+              placeholder={
+                col.default_value ? `Default: ${col.default_value}` : undefined
+              }
+              value={newRowData[col.name]}
+              onChange={(e) =>
+                setNewRowData({
+                  ...newRowData,
+                  [col.name]: e.target.value || null,
+                })
+              }
+            />
+          ))}
+        </Modal>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* ════ DELETE MODAL ════ */}
       {deleteConfirm !== null && tableData?.rows?.[deleteConfirm] && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-xl shadow-xl w-full max-w-md p-6">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="w-12 h-12 bg-red-900/30 rounded-full flex items-center justify-center flex-shrink-0">
-                <svg className="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-100">Delete Row</h3>
-                <p className="text-sm text-gray-500">This action cannot be undone.</p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 rounded-lg transition-colors"
-              >
+        <Modal
+          title="Confirm deletion"
+          onClose={() => setDeleteConfirm(null)}
+          footer={
+            <>
+              <Btn variant="ghost" onClick={() => setDeleteConfirm(null)}>
                 Cancel
-              </button>
-              <button
+              </Btn>
+              <Btn
+                variant="danger"
                 onClick={() => handleDelete(tableData.rows[deleteConfirm])}
                 disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors disabled:opacity-50"
               >
-                {saving ? 'Deleting...' : 'Delete'}
-              </button>
+                {saving ? "Deleting…" : "Delete Row"}
+              </Btn>
+            </>
+          }
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 14,
+              padding: "4px 0",
+            }}
+          >
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                flexShrink: 0,
+                background: "rgba(255,80,80,.1)",
+                border: "1px solid rgba(255,80,80,.2)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M2.5 5h13M7 5V3.5h4V5M3.5 5l1 11h9l1-11M7 8v5M11 8v5"
+                  stroke="#ff6b6b"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <div>
+              <p
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#fff",
+                  fontFamily: F,
+                  marginBottom: 4,
+                }}
+              >
+                Delete this row?
+              </p>
+              <p
+                style={{
+                  fontSize: 11,
+                  color: "rgba(255,255,255,.3)",
+                  fontFamily: F,
+                  lineHeight: 1.7,
+                }}
+              >
+                This action is permanent and cannot be undone. The row will be
+                removed from{" "}
+                <span style={{ color: "rgba(255,255,255,.5)" }}>
+                  {selectedTable}
+                </span>
+                .
+              </p>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }
