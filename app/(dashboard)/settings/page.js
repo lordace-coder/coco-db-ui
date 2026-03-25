@@ -1,293 +1,804 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { db } from "@/lib/cocobase";
+
+const LIME = "#c8ff00";
+const DARK_BG = "#050505";
+const BORDER = "rgba(255,255,255,0.06)";
 
 export default function SettingsPage() {
-  const { user } = useAuth();
-  const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
+  const { user, setUser } = useAuth();
+  const [displayName, setDisplayName] = useState(user?.data?.full_name || "");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
+  const [activeTab, setActiveTab] = useState("profile");
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
+    setMessage("");
 
     try {
-      // TODO: Implement profile update via Cocobase
-      // await cocobase.auth.updateUser({ data: { display_name: displayName } });
-      setMessage('Profile updated successfully');
+      const updated_user = await db.auth.updateUser({
+        data: {
+          full_name: displayName,
+        },
+      });
+
+      setUser(updated_user);
+      setMessage("Profile updated successfully");
+      setTimeout(() => setMessage(""), 3000);
     } catch (error) {
-      setMessage('Failed to update profile');
+      setMessage("Failed to update profile");
     } finally {
       setSaving(false);
     }
   };
 
+  const enable2FA = async (e) => {
+    try {
+      await db.auth.enable2FA();
+      setMessage("2FA enabled successfully");
+      setTimeout(() => setMessage(""), 3000);
+    } catch (err) {
+      setMessage("Failed to enable 2FA");
+    }
+  };
+
+  const tabs = [
+    { id: "profile", label: "Profile" },
+    { id: "security", label: "Security" },
+    { id: "account", label: "Account" },
+  ];
+
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <div className="pb-6 border-b border-gray-800">
-        <h1 className="text-3xl font-bold text-gray-100 tracking-tight">Settings</h1>
-        <p className="text-gray-400 mt-2">Manage your account, security, and preferences</p>
+    <div
+      style={{
+        background: DARK_BG,
+        minHeight: "100vh",
+        fontFamily: "'IBM Plex Mono', monospace",
+        position: "relative",
+        overflowX: "hidden",
+      }}
+    >
+      {/* Animated Background Elements */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          pointerEvents: "none",
+          zIndex: 0,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: "20%",
+            right: "-10%",
+            width: "500px",
+            height: "500px",
+            background: `radial-gradient(circle, ${LIME}08 0%, transparent 70%)`,
+            borderRadius: "50%",
+            animation: "float 20s ease-in-out infinite",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            bottom: "10%",
+            left: "-5%",
+            width: "400px",
+            height: "400px",
+            background: `radial-gradient(circle, ${LIME}05 0%, transparent 70%)`,
+            borderRadius: "50%",
+            animation: "float 15s ease-in-out infinite reverse",
+          }}
+        />
       </div>
 
-      {/* Profile Section */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-primary/15 rounded-lg flex items-center justify-center">
-            <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-xl font-semibold text-gray-100">Profile Information</h2>
-            <p className="text-sm text-gray-400">Update your basic account information</p>
-          </div>
-        </div>
+      <style>{`
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) rotate(0deg); }
+          50% { transform: translateY(-20px) rotate(5deg); }
+        }
+        @keyframes slideIn {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .settings-card {
+          animation: slideIn 0.5s ease-out forwards;
+          backdrop-filter: blur(10px);
+        }
+        .settings-card:hover {
+          transform: translateY(-2px);
+          transition: transform 0.3s ease, box-shadow 0.3s ease;
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        .tab-active {
+          position: relative;
+        }
+        .tab-active::after {
+          content: '';
+          position: absolute;
+          bottom: -2px;
+          left: 0;
+          right: 0;
+          height: 2px;
+          background: ${LIME};
+          animation: slideIn 0.3s ease-out;
+        }
+        .input-focus:focus {
+          border-color: ${LIME};
+          box-shadow: 0 0 0 3px ${LIME}20;
+          outline: none;
+        }
+      `}</style>
 
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6 mt-4">
-          <form onSubmit={handleSave} className="space-y-5">
-            {/* Email Field */}
-            <div>
-              <label className="block text-sm font-medium text-gray-200 mb-2">Email Address</label>
-              <input
-                type="email"
-                value={user?.email || ''}
-                disabled
-                className="w-full px-4 py-2.5 rounded-lg border border-gray-800 bg-gray-800 text-gray-400 cursor-not-allowed"
-              />
-              <p className="text-xs text-gray-500 mt-1.5">Email cannot be changed</p>
-            </div>
-
-            {/* Display Name Field */}
-            <div>
-              <label className="block text-sm font-medium text-gray-200 mb-2">Display Name</label>
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-lg border border-gray-800 bg-gray-800 text-gray-100 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all placeholder:text-gray-600"
-                placeholder="Your name"
-              />
-              <p className="text-xs text-gray-500 mt-1.5">This is how you appear to other users</p>
-            </div>
-
-            {/* Message */}
-            {message && (
-              <div className={`p-3 rounded-lg text-sm font-medium ${
-                message.includes('success')
-                  ? 'bg-gray-800 text-gray-300 border border-gray-700'
-                  : 'bg-gray-800 text-gray-300 border border-gray-700'
-              }`}>
-                {message}
-              </div>
-            )}
-
-            {/* Save Button */}
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full py-2.5 bg-primary hover:bg-primary/90 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          maxWidth: 1200,
+          margin: "0 auto",
+          padding: "40px 24px",
+        }}
+      >
+        {/* Header Section */}
+        <div style={{ marginBottom: 48, animation: "slideIn 0.5s ease-out" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              marginBottom: 16,
+            }}
+          >
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                background: `linear-gradient(135deg, ${LIME}20, ${LIME}05)`,
+                borderRadius: 16,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: `1px solid ${BORDER}`,
+                backdropFilter: "blur(10px)",
+              }}
             >
-              {saving ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  Saving...
-                </span>
-              ) : (
-                'Save Changes'
-              )}
-            </button>
-          </form>
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={LIME}
+                strokeWidth="1.5"
+              >
+                <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
+              </svg>
+            </div>
+            <div>
+              <h1
+                style={{
+                  fontSize: "clamp(32px, 5vw, 48px)",
+                  fontWeight: 600,
+                  background: `linear-gradient(135deg, #fff, ${LIME})`,
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  letterSpacing: "-0.02em",
+                }}
+              >
+                Settings
+              </h1>
+              <p
+                style={{
+                  color: "rgba(255,255,255,0.5)",
+                  fontSize: 14,
+                  marginTop: 8,
+                }}
+              >
+                Manage your account preferences and security settings
+              </p>
+            </div>
+          </div>
         </div>
-      </section>
 
-      {/* Account Section */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center">
-            <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        {/* Tab Navigation */}
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            marginBottom: 32,
+            borderBottom: `1px solid ${BORDER}`,
+            paddingBottom: 0,
+            overflowX: "auto",
+            scrollbarWidth: "none",
+          }}
+        >
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              style={{
+                padding: "12px 24px",
+                background: "transparent",
+                border: "none",
+                color: activeTab === tab.id ? LIME : "rgba(255,255,255,0.5)",
+                fontSize: 13,
+                fontWeight: 500,
+                letterSpacing: "0.5px",
+                cursor: "pointer",
+                transition: "all 0.2s ease",
+                position: "relative",
+                fontFamily: "'IBM Plex Mono', monospace",
+              }}
+              className={activeTab === tab.id ? "tab-active" : ""}
+              onMouseEnter={(e) => {
+                if (activeTab !== tab.id) e.target.style.color = "#fff";
+              }}
+              onMouseLeave={(e) => {
+                if (activeTab !== tab.id)
+                  e.target.style.color = "rgba(255,255,255,0.5)";
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Dynamic Content */}
+        <div style={{ animation: "slideIn 0.4s ease-out" }}>
+          {activeTab === "profile" && (
+            <ProfileSection
+              user={user}
+              displayName={displayName}
+              setDisplayName={setDisplayName}
+              saving={saving}
+              message={message}
+              handleSave={handleSave}
+              LIME={LIME}
+              BORDER={BORDER}
+            />
+          )}
+
+          {activeTab === "security" && (
+            <SecuritySection
+              enable2FA={enable2FA}
+              LIME={LIME}
+              BORDER={BORDER}
+            />
+          )}
+
+          {activeTab === "account" && (
+            <AccountSection user={user} LIME={LIME} BORDER={BORDER} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Profile Section Component
+function ProfileSection({
+  user,
+  displayName,
+  setDisplayName,
+  saving,
+  message,
+  handleSave,
+  LIME,
+  BORDER,
+}) {
+  return (
+    <div
+      className="settings-card"
+      style={{
+        background: "rgba(10,10,10,0.6)",
+        backdropFilter: "blur(20px)",
+        borderRadius: 24,
+        border: `1px solid ${BORDER}`,
+        padding: 32,
+        transition: "all 0.3s ease",
+      }}
+    >
+      <div style={{ marginBottom: 32 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 8,
+          }}
+        >
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              background: `linear-gradient(135deg, ${LIME}20, ${LIME}05)`,
+              borderRadius: 12,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={LIME}
+              strokeWidth="1.5"
+            >
+              <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
           </div>
           <div>
-            <h2 className="text-xl font-semibold text-gray-100">Account Details</h2>
-            <p className="text-sm text-gray-400">View your account information</p>
+            <h2 style={{ fontSize: 20, fontWeight: 600, color: "#fff" }}>
+              Profile Information
+            </h2>
+            <p
+              style={{
+                fontSize: 13,
+                color: "rgba(255,255,255,0.5)",
+                marginTop: 4,
+              }}
+            >
+              Update your personal details
+            </p>
           </div>
         </div>
+      </div>
 
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6 mt-4 space-y-4">
-          {/* User ID */}
-          <div className="flex items-center justify-between pb-4 border-b border-gray-800">
-            <div>
-              <p className="text-sm text-gray-400 uppercase tracking-wider">User ID</p>
-              <p className="text-gray-100 font-mono text-sm mt-1 break-all">{user?.id}</p>
-            </div>
+      <form
+        onSubmit={handleSave}
+        style={{ display: "flex", flexDirection: "column", gap: 24 }}
+      >
+        <div>
+          <label
+            style={{
+              display: "block",
+              fontSize: 12,
+              fontWeight: 500,
+              color: "rgba(255,255,255,0.7)",
+              marginBottom: 8,
+              letterSpacing: "0.5px",
+            }}
+          >
+            EMAIL ADDRESS
+          </label>
+          <input
+            type="email"
+            value={user?.email || ""}
+            disabled
+            style={{
+              width: "100%",
+              padding: "14px 16px",
+              background: "rgba(0,0,0,0.4)",
+              border: `1px solid ${BORDER}`,
+              borderRadius: 12,
+              color: "rgba(255,255,255,0.5)",
+              fontSize: 14,
+              fontFamily: "'IBM Plex Mono', monospace",
+              cursor: "not-allowed",
+            }}
+          />
+        </div>
+
+        <div>
+          <label
+            style={{
+              display: "block",
+              fontSize: 12,
+              fontWeight: 500,
+              color: "rgba(255,255,255,0.7)",
+              marginBottom: 8,
+              letterSpacing: "0.5px",
+            }}
+          >
+            DISPLAY NAME
+          </label>
+          <input
+            type="text"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            className="input-focus"
+            style={{
+              width: "100%",
+              padding: "14px 16px",
+              background: "rgba(0,0,0,0.4)",
+              border: `1px solid ${BORDER}`,
+              borderRadius: 12,
+              color: "#fff",
+              fontSize: 14,
+              fontFamily: "'IBM Plex Mono', monospace",
+              transition: "all 0.2s ease",
+            }}
+            placeholder="Your name"
+          />
+        </div>
+
+        {message && (
+          <div
+            style={{
+              padding: "12px 16px",
+              background: message.includes("success")
+                ? `${LIME}10`
+                : "rgba(255,80,80,0.1)",
+              border: `1px solid ${message.includes("success") ? LIME : "#ff5050"}20`,
+              borderRadius: 12,
+              color: message.includes("success") ? LIME : "#ff8080",
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            {message}
           </div>
+        )}
 
-          {/* Current Plan */}
-          <div className="flex items-center justify-between pb-4 border-b border-gray-800">
-            <div>
-              <p className="text-sm text-gray-400 uppercase tracking-wider">Current Plan</p>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-800 text-gray-300">
-                  {user?.user_metadata?.tier || 'Free'} Plan
-                </span>
+        <button
+          type="submit"
+          disabled={saving}
+          style={{
+            width: "100%",
+            padding: "14px",
+            background: LIME,
+            border: "none",
+            borderRadius: 12,
+            color: "#080808",
+            fontSize: 13,
+            fontWeight: 700,
+            letterSpacing: "0.5px",
+            fontFamily: "'IBM Plex Mono', monospace",
+            cursor: saving ? "not-allowed" : "pointer",
+            transition: "all 0.2s ease",
+            opacity: saving ? 0.6 : 1,
+          }}
+          onMouseEnter={(e) => {
+            if (!saving) e.target.style.transform = "translateY(-1px)";
+          }}
+          onMouseLeave={(e) => {
+            if (!saving) e.target.style.transform = "translateY(0)";
+          }}
+        >
+          {saving ? "SAVING..." : "SAVE CHANGES"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+// Security Section Component
+function SecuritySection({ enable2FA, LIME, BORDER }) {
+  const [twoFAEnabled, setTwoFAEnabled] = useState(false);
+
+  const handleEnable2FA = async () => {
+    await enable2FA();
+    setTwoFAEnabled(true);
+  };
+
+  return (
+    <div
+      className="settings-card"
+      style={{
+        background: "rgba(10,10,10,0.6)",
+        backdropFilter: "blur(20px)",
+        borderRadius: 24,
+        border: `1px solid ${BORDER}`,
+        padding: 32,
+        transition: "all 0.3s ease",
+      }}
+    >
+      <div style={{ marginBottom: 32 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 8,
+          }}
+        >
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              background: `linear-gradient(135deg, ${LIME}20, ${LIME}05)`,
+              borderRadius: 12,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={LIME}
+              strokeWidth="1.5"
+            >
+              <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div>
+            <h2 style={{ fontSize: 20, fontWeight: 600, color: "#fff" }}>
+              Security Settings
+            </h2>
+            <p
+              style={{
+                fontSize: 13,
+                color: "rgba(255,255,255,0.5)",
+                marginTop: 4,
+              }}
+            >
+              Protect your account with security options
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {/* 2FA Card */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: 20,
+            background: "rgba(0,0,0,0.3)",
+            borderRadius: 16,
+            border: `1px solid ${BORDER}`,
+            transition: "all 0.2s ease",
+          }}
+        >
+          <div>
+            <h3
+              style={{
+                fontSize: 16,
+                fontWeight: 600,
+                color: "#fff",
+                marginBottom: 4,
+              }}
+            >
+              Two-Factor Authentication
+            </h3>
+            <p style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+              Add an extra layer of security to your account
+            </p>
+          </div>
+          {twoFAEnabled ? (
+            <div
+              style={{
+                padding: "8px 16px",
+                background: `${LIME}10`,
+                borderRadius: 20,
+                color: LIME,
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              ENABLED
+            </div>
+          ) : (
+            <button
+              onClick={handleEnable2FA}
+              style={{
+                padding: "8px 20px",
+                background: "transparent",
+                border: `1px solid ${LIME}`,
+                borderRadius: 20,
+                color: LIME,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "all 0.2s ease",
+                fontFamily: "'IBM Plex Mono', monospace",
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background = `${LIME}20`;
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background = "transparent";
+              }}
+            >
+              ENABLE
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Account Section Component
+function AccountSection({ user, LIME, BORDER }) {
+  return (
+    <div
+      className="settings-card"
+      style={{
+        background: "rgba(10,10,10,0.6)",
+        backdropFilter: "blur(20px)",
+        borderRadius: 24,
+        border: `1px solid ${BORDER}`,
+        padding: 32,
+        transition: "all 0.3s ease",
+      }}
+    >
+      <div style={{ marginBottom: 32 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 8,
+          }}
+        >
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              background: `linear-gradient(135deg, ${LIME}20, ${LIME}05)`,
+              borderRadius: 12,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={LIME}
+              strokeWidth="1.5"
+            >
+              <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+          </div>
+          <div>
+            <h2 style={{ fontSize: 20, fontWeight: 600, color: "#fff" }}>
+              Account Details
+            </h2>
+            <p
+              style={{
+                fontSize: 13,
+                color: "rgba(255,255,255,0.5)",
+                marginTop: 4,
+              }}
+            >
+              View your account information
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        {/* User ID */}
+        <div
+          style={{
+            padding: 20,
+            background: "rgba(0,0,0,0.3)",
+            borderRadius: 16,
+            border: `1px solid ${BORDER}`,
+          }}
+        >
+          <p
+            style={{
+              fontSize: 11,
+              color: "rgba(255,255,255,0.5)",
+              marginBottom: 8,
+              letterSpacing: "0.5px",
+            }}
+          >
+            USER ID
+          </p>
+          <p style={{ fontFamily: "monospace", fontSize: 13, color: "#fff" }}>
+            {user?.id}
+          </p>
+        </div>
+
+        {/* Member Since */}
+        <div
+          style={{
+            padding: 20,
+            background: "rgba(0,0,0,0.3)",
+            borderRadius: 16,
+            border: `1px solid ${BORDER}`,
+          }}
+        >
+          <p
+            style={{
+              fontSize: 11,
+              color: "rgba(255,255,255,0.5)",
+              marginBottom: 8,
+              letterSpacing: "0.5px",
+            }}
+          >
+            MEMBER SINCE
+          </p>
+          <p style={{ fontSize: 13, color: "#fff" }}>
+            {user?.created_at
+              ? new Date(user.created_at).toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })
+              : "Unknown"}
+          </p>
+        </div>
+
+        {/* Danger Zone */}
+        <div style={{ marginTop: 24 }}>
+          <div
+            style={{
+              padding: 20,
+              background: "rgba(255,80,80,0.05)",
+              borderRadius: 16,
+              border: `1px solid rgba(255,80,80,0.2)`,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 16,
+              }}
+            >
+              <div>
+                <h3
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 600,
+                    color: "#ff8080",
+                    marginBottom: 4,
+                  }}
+                >
+                  Delete Account
+                </h3>
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>
+                  Permanently delete your account and all associated data. This
+                  action cannot be undone.
+                </p>
               </div>
-            </div>
-            <a href="/billing" className="text-sm text-primary hover:text-primary/80 font-medium transition-colors">
-              Manage Plan →
-            </a>
-          </div>
-
-          {/* Member Since */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-400 uppercase tracking-wider">Member Since</p>
-              <p className="text-gray-100 mt-1">
-                {user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                }) : 'Unknown'}
-              </p>
+              <button
+                style={{
+                  padding: "10px 24px",
+                  background: "transparent",
+                  border: "1px solid #ff5050",
+                  borderRadius: 12,
+                  color: "#ff8080",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                  fontFamily: "'IBM Plex Mono', monospace",
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.background = "rgba(255,80,80,0.1)";
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.background = "transparent";
+                }}
+              >
+                DELETE ACCOUNT
+              </button>
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Security Section */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center">
-            <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-xl font-semibold text-gray-100">Security</h2>
-            <p className="text-sm text-gray-400">Protect your account with security options</p>
-          </div>
-        </div>
-
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6 mt-4 space-y-3">
-          {/* Change Password */}
-          <div className="flex items-center justify-between p-4 hover:bg-gray-800/50 rounded-lg transition-colors border border-gray-800/50">
-            <div className="flex-1">
-              <p className="font-medium text-gray-100">Password</p>
-              <p className="text-sm text-gray-400 mt-0.5">Change your account password</p>
-            </div>
-            <button className="px-4 py-2 text-sm font-medium text-gray-300 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors flex-shrink-0 ml-4">
-              Change
-            </button>
-          </div>
-
-          {/* Two-Factor Authentication */}
-          <div className="flex items-center justify-between p-4 hover:bg-gray-800/50 rounded-lg transition-colors border border-gray-800/50">
-            <div className="flex-1">
-              <p className="font-medium text-gray-100">Two-Factor Authentication</p>
-              <p className="text-sm text-gray-400 mt-0.5">Add an extra layer of security to your account</p>
-            </div>
-            <button className="px-4 py-2 text-sm font-medium text-gray-300 border border-gray-700 rounded-lg hover:bg-gray-800 transition-colors flex-shrink-0 ml-4">
-              Enable
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Support & Help Section */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-primary/15 rounded-lg flex items-center justify-center">
-            <svg className="w-6 h-6 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-xl font-semibold text-gray-100">Support & Help</h2>
-            <p className="text-sm text-gray-400">Get help or contact our support team</p>
-          </div>
-        </div>
-
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6 mt-4 space-y-3">
-          {/* Email Support */}
-          <a href="mailto:support@cocodb.com" className="flex items-center justify-between p-4 hover:bg-gray-800/50 rounded-lg transition-colors border border-gray-800/50 group">
-            <div className="flex-1">
-              <p className="font-medium text-gray-100 group-hover:text-primary transition-colors">Email Support</p>
-              <p className="text-sm text-gray-400 mt-0.5">support@cocodb.com</p>
-            </div>
-            <svg className="w-5 h-5 text-gray-600 group-hover:text-primary transition-colors flex-shrink-0 ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </a>
-
-          {/* Chat Support */}
-          <button className="w-full flex items-center justify-between p-4 hover:bg-gray-800/50 rounded-lg transition-colors border border-gray-800/50 group">
-            <div className="flex-1 text-left">
-              <p className="font-medium text-gray-100 group-hover:text-primary transition-colors">Live Chat</p>
-              <p className="text-sm text-gray-400 mt-0.5">Chat with our team in real-time</p>
-            </div>
-            <svg className="w-5 h-5 text-gray-600 group-hover:text-primary transition-colors flex-shrink-0 ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-
-          {/* Documentation */}
-          <a href="https://docs.cocodb.com" target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-4 hover:bg-gray-800/50 rounded-lg transition-colors border border-gray-800/50 group">
-            <div className="flex-1">
-              <p className="font-medium text-gray-100 group-hover:text-primary transition-colors">Documentation</p>
-              <p className="text-sm text-gray-400 mt-0.5">Browse our help center and guides</p>
-            </div>
-            <svg className="w-5 h-5 text-gray-600 group-hover:text-primary transition-colors flex-shrink-0 ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </a>
-
-          {/* Discord Community */}
-          <a href="https://discord.gg/cocodb" target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-4 hover:bg-gray-800/50 rounded-lg transition-colors border border-gray-800/50 group">
-            <div className="flex-1">
-              <p className="font-medium text-gray-100 group-hover:text-primary transition-colors">Join Community</p>
-              <p className="text-sm text-gray-400 mt-0.5">Connect with other users on Discord</p>
-            </div>
-            <svg className="w-5 h-5 text-gray-600 group-hover:text-primary transition-colors flex-shrink-0 ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </a>
-        </div>
-      </section>
-
-      {/* Danger Zone */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center">
-            <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4v2m0 4v2M7.08 6.47a9 9 0 1 1 9.84 0" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-xl font-semibold text-gray-100">Danger Zone</h2>
-            <p className="text-sm text-gray-400">Irreversible actions</p>
-          </div>
-        </div>
-
-        <div className="bg-gray-900 rounded-xl border border-gray-800 p-6 mt-4">
-          <div className="flex items-center justify-between p-4 bg-gray-800/30 border border-gray-800 rounded-lg hover:bg-gray-800/50 transition-colors">
-            <div className="flex-1">
-              <p className="font-medium text-gray-100">Delete Account</p>
-              <p className="text-sm text-gray-400 mt-0.5">
-                Permanently delete your account and all associated data. This action cannot be undone.
-              </p>
-            </div>
-            <button className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 font-medium rounded-lg transition-colors flex-shrink-0 ml-4 whitespace-nowrap">
-              Delete
-            </button>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

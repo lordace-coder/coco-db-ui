@@ -1,13 +1,17 @@
-'use client';
+"use client";
 
-import { useEffect } from 'react';
-import { useBillingStore } from '@/store';
-import { useAuth } from '@/contexts/AuthContext';
+import { useEffect } from "react";
+import { useBillingStore } from "@/store";
+import { useAuth } from "@/contexts/AuthContext";
+
+const LIME = "#c8ff00";
+const DARK_BG = "#050505";
+const BORDER = "rgba(255,255,255,0.06)";
 
 export default function BillingPage() {
   const { plans, fetchPlans, upgrade, loading } = useBillingStore();
   const { user, loading: authLoading } = useAuth();
-  const currentTier = user?.user_metadata?.tier || 'free';
+  const currentTier = user?.user_metadata?.tier || "free";
 
   useEffect(() => {
     if (!authLoading) {
@@ -17,197 +21,885 @@ export default function BillingPage() {
 
   const handleUpgrade = async (tier) => {
     try {
-      const response = await upgrade(tier, `${window.location.origin}/billing/success`);
+      const response = await upgrade(
+        tier,
+        `${window.location.origin}/billing/success`,
+      );
       window.location.href = response.checkout_url;
     } catch (error) {
-      console.error('Failed to start upgrade:', error);
+      console.error("Failed to start upgrade:", error);
     }
   };
 
-  const getTierStyle = (tier) => {
-    const styles = {
-      free: 'bg-gray-800 text-gray-300',
-      hobby: 'bg-gray-800 text-gray-300',
-      pro: 'bg-gray-800 text-gray-300',
+  const getPlanFeatures = (plan) => {
+    const features = {
+      free: {
+        color: "rgba(255,255,255,0.5)",
+        gradient:
+          "linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))",
+      },
+      hobby: {
+        color: LIME,
+        gradient: `linear-gradient(135deg, ${LIME}08, transparent)`,
+      },
+      pro: {
+        color: "#a855f7",
+        gradient: "linear-gradient(135deg, rgba(168,85,247,0.08), transparent)",
+      },
     };
-    return styles[tier] || styles.free;
+    return features[plan.tier] || features.free;
   };
 
   if ((loading || authLoading) && plans.length === 0) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-sm text-gray-500">Loading plans...</p>
+      <div
+        style={{
+          background: DARK_BG,
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "'IBM Plex Mono', monospace",
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              border: `2px solid ${LIME}`,
+              borderTopColor: "transparent",
+              borderRadius: "50%",
+              margin: "0 auto 16px",
+              animation: "spin 1s linear infinite",
+            }}
+          />
+          <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
+            Loading plans...
+          </p>
+          <style>{`
+            @keyframes spin {
+              to { transform: rotate(360deg); }
+            }
+          `}</style>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-semibold text-gray-100 tracking-tight">Billing & Plans</h1>
-        <p className="text-gray-500 mt-1 text-sm sm:text-base">Manage your subscription and billing</p>
+    <div
+      style={{
+        background: DARK_BG,
+        minHeight: "100vh",
+        fontFamily: "'IBM Plex Mono', monospace",
+        position: "relative",
+        overflowX: "hidden",
+      }}
+    >
+      {/* Animated Background Elements */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          pointerEvents: "none",
+          zIndex: 0,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: "15%",
+            left: "-5%",
+            width: "400px",
+            height: "400px",
+            background: `radial-gradient(circle, ${LIME}05 0%, transparent 70%)`,
+            borderRadius: "50%",
+            animation: "float 18s ease-in-out infinite",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            bottom: "20%",
+            right: "-10%",
+            width: "500px",
+            height: "500px",
+            background: `radial-gradient(circle, ${LIME}08 0%, transparent 70%)`,
+            borderRadius: "50%",
+            animation: "float 22s ease-in-out infinite reverse",
+          }}
+        />
       </div>
 
-      {/* Current Plan */}
-      <div className="bg-gray-900 rounded-xl border border-gray-800 p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h2 className="text-base sm:text-lg font-semibold text-gray-100 mb-2">Current Plan</h2>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium capitalize ${getTierStyle(currentTier)}`}>
-                {currentTier}
-              </span>
-              {currentTier === 'free' && (
-                <span className="text-gray-500 text-sm">Free forever</span>
+      <style>{`
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) rotate(0deg); }
+          50% { transform: translateY(-20px) rotate(5deg); }
+        }
+        @keyframes slideIn {
+          from {
+            opacity: 0;
+            transform: translateY(30px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes glowPulse {
+          0%, 100% { box-shadow: 0 0 5px ${LIME}20; }
+          50% { box-shadow: 0 0 20px ${LIME}40; }
+        }
+        .plan-card {
+          animation: slideIn 0.5s ease-out forwards;
+          backdrop-filter: blur(10px);
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .plan-card:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+        .feature-item {
+          animation: slideIn 0.3s ease-out;
+        }
+      `}</style>
+
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          maxWidth: 1200,
+          margin: "0 auto",
+          padding: "40px 24px",
+        }}
+      >
+        {/* Header Section */}
+        <div style={{ marginBottom: 48, animation: "slideIn 0.5s ease-out" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              marginBottom: 16,
+            }}
+          >
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                background: `linear-gradient(135deg, ${LIME}20, ${LIME}05)`,
+                borderRadius: 16,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: `1px solid ${BORDER}`,
+                backdropFilter: "blur(10px)",
+              }}
+            >
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={LIME}
+                strokeWidth="1.5"
+              >
+                <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <h1
+                style={{
+                  fontSize: "clamp(32px, 5vw, 48px)",
+                  fontWeight: 600,
+                  background: `linear-gradient(135deg, #fff, ${LIME})`,
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  letterSpacing: "-0.02em",
+                }}
+              >
+                Billing & Plans
+              </h1>
+              <p
+                style={{
+                  color: "rgba(255,255,255,0.5)",
+                  fontSize: 14,
+                  marginTop: 8,
+                }}
+              >
+                Manage your subscription and choose the perfect plan for your
+                needs
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Current Plan Card */}
+        <div
+          style={{
+            marginBottom: 48,
+            animation: "slideIn 0.5s ease-out 0.1s backwards",
+          }}
+        >
+          <div
+            style={{
+              background: "rgba(10,10,10,0.6)",
+              backdropFilter: "blur(20px)",
+              borderRadius: 24,
+              border: `1px solid ${BORDER}`,
+              padding: "28px 32px",
+              transition: "all 0.3s ease",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 20,
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    marginBottom: 12,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      background: `${LIME}15`,
+                      borderRadius: 12,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke={LIME}
+                      strokeWidth="1.5"
+                    >
+                      <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h2 style={{ fontSize: 18, fontWeight: 600, color: "#fff" }}>
+                    Current Plan
+                  </h2>
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      padding: "6px 16px",
+                      background:
+                        currentTier === "pro"
+                          ? "rgba(168,85,247,0.15)"
+                          : `${LIME}15`,
+                      borderRadius: 20,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.5px",
+                      color: currentTier === "pro" ? "#a855f7" : LIME,
+                    }}
+                  >
+                    {currentTier}
+                  </span>
+                  {currentTier === "free" && (
+                    <span
+                      style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}
+                    >
+                      Free forever • No credit card required
+                    </span>
+                  )}
+                  {currentTier === "hobby" && (
+                    <span
+                      style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}
+                    >
+                      Perfect for side projects
+                    </span>
+                  )}
+                  {currentTier === "pro" && (
+                    <span
+                      style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}
+                    >
+                      Maximum power for production
+                    </span>
+                  )}
+                </div>
+              </div>
+              {currentTier !== "pro" && (
+                <button
+                  onClick={() =>
+                    handleUpgrade(currentTier === "free" ? "hobby" : "pro")
+                  }
+                  disabled={loading}
+                  style={{
+                    padding: "12px 28px",
+                    background: LIME,
+                    border: "none",
+                    borderRadius: 12,
+                    color: "#080808",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    letterSpacing: "0.5px",
+                    cursor: loading ? "not-allowed" : "pointer",
+                    transition: "all 0.2s ease",
+                    opacity: loading ? 0.6 : 1,
+                    fontFamily: "'IBM Plex Mono', monospace",
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!loading) e.target.style.transform = "translateY(-2px)";
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!loading) e.target.style.transform = "translateY(0)";
+                  }}
+                >
+                  {loading ? "PROCESSING..." : "UPGRADE PLAN"}
+                </button>
               )}
             </div>
           </div>
-          {currentTier !== 'pro' && (
-            <button
-              onClick={() => handleUpgrade(currentTier === 'free' ? 'hobby' : 'pro')}
-              disabled={loading}
-              className="w-full sm:w-auto px-4 py-2.5 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-all shadow-sm hover:shadow disabled:opacity-50"
-            >
-              {loading ? 'Processing...' : 'Upgrade Plan'}
-            </button>
-          )}
         </div>
-      </div>
 
-      {/* Plans Comparison */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-        {plans.map((plan) => (
+        {/* Plans Grid */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gap: 24,
+            marginBottom: 48,
+          }}
+        >
+          {plans.map((plan, index) => {
+            const planStyle = getPlanFeatures(plan);
+            const isCurrent = currentTier === plan.tier;
+            const isPro = plan.tier === "pro";
+
+            return (
+              <div
+                key={plan.tier}
+                className="plan-card"
+                style={{
+                  background: "rgba(10,10,10,0.6)",
+                  backdropFilter: "blur(20px)",
+                  borderRadius: 24,
+                  border: `2px solid ${isCurrent ? LIME : BORDER}`,
+                  padding: "28px",
+                  position: "relative",
+                  animation: `slideIn 0.5s ease-out ${0.2 + index * 0.1}s backwards`,
+                }}
+              >
+                {isCurrent && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: -1,
+                      left: 24,
+                      background: LIME,
+                      padding: "6px 16px",
+                      borderRadius: "0 0 12px 12px",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: "1px",
+                      color: "#080808",
+                    }}
+                  >
+                    CURRENT PLAN
+                  </div>
+                )}
+
+                {/* Plan Header */}
+                <div style={{ marginBottom: 24 }}>
+                  <h3
+                    style={{
+                      fontSize: 24,
+                      fontWeight: 600,
+                      color: "#fff",
+                      textTransform: "capitalize",
+                      marginBottom: 12,
+                    }}
+                  >
+                    {plan.tier}
+                  </h3>
+                  <div style={{ marginBottom: 8 }}>
+                    <span
+                      style={{
+                        fontSize: 36,
+                        fontWeight: 700,
+                        color: planStyle.color,
+                      }}
+                    >
+                      {plan.price_formatted}
+                    </span>
+                    {plan.price > 0 && (
+                      <span
+                        style={{ color: "rgba(255,255,255,0.4)", fontSize: 14 }}
+                      >
+                        /month
+                      </span>
+                    )}
+                  </div>
+                  {plan.price === 0 && (
+                    <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12 }}>
+                      No credit card required
+                    </p>
+                  )}
+                </div>
+
+                {/* Features List */}
+                <div style={{ marginBottom: 28 }}>
+                  <p
+                    style={{
+                      fontSize: 11,
+                      letterSpacing: "1px",
+                      color: "rgba(255,255,255,0.4)",
+                      marginBottom: 16,
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    WHAT'S INCLUDED
+                  </p>
+                  <ul
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 14,
+                    }}
+                  >
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={planStyle.color}
+                        strokeWidth="2"
+                      >
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span
+                        style={{ color: "rgba(255,255,255,0.8)", fontSize: 13 }}
+                      >
+                        {plan.limits?.max_databases ?? "Unlimited"} databases
+                      </span>
+                    </li>
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={planStyle.color}
+                        strokeWidth="2"
+                      >
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span
+                        style={{ color: "rgba(255,255,255,0.8)", fontSize: 13 }}
+                      >
+                        {plan.limits?.max_storage_mb == null
+                          ? "Unlimited"
+                          : plan.limits.max_storage_mb >= 1000
+                            ? `${plan.limits.max_storage_mb / 1000} GB`
+                            : `${plan.limits.max_storage_mb} MB`}{" "}
+                        storage per database
+                      </span>
+                    </li>
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={planStyle.color}
+                        strokeWidth="2"
+                      >
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span
+                        style={{ color: "rgba(255,255,255,0.8)", fontSize: 13 }}
+                      >
+                        {plan.limits?.max_connections ?? "Unlimited"}{" "}
+                        connections per database
+                      </span>
+                    </li>
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={planStyle.color}
+                        strokeWidth="2"
+                      >
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span
+                        style={{ color: "rgba(255,255,255,0.8)", fontSize: 13 }}
+                      >
+                        {plan.limits?.max_rows_per_table == null ||
+                        plan.limits.max_rows_per_table === -1
+                          ? "Unlimited"
+                          : plan.limits.max_rows_per_table.toLocaleString()}{" "}
+                        rows per table
+                      </span>
+                    </li>
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      {plan.limits?.backup_retention_days > 0 ? (
+                        <>
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke={planStyle.color}
+                            strokeWidth="2"
+                          >
+                            <path d="M5 13l4 4L19 7" />
+                          </svg>
+                          <span
+                            style={{
+                              color: "rgba(255,255,255,0.8)",
+                              fontSize: 13,
+                            }}
+                          >
+                            {plan.limits.backup_retention_days} day backup
+                            retention
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.3)"
+                            strokeWidth="2"
+                          >
+                            <path d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                          <span
+                            style={{
+                              color: "rgba(255,255,255,0.5)",
+                              fontSize: 13,
+                            }}
+                          >
+                            No automated backups
+                          </span>
+                        </>
+                      )}
+                    </li>
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      {plan.features?.custom_extensions ? (
+                        <>
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke={planStyle.color}
+                            strokeWidth="2"
+                          >
+                            <path d="M5 13l4 4L19 7" />
+                          </svg>
+                          <span
+                            style={{
+                              color: "rgba(255,255,255,0.8)",
+                              fontSize: 13,
+                            }}
+                          >
+                            Custom PostgreSQL extensions
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.3)"
+                            strokeWidth="2"
+                          >
+                            <path d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                          <span
+                            style={{
+                              color: "rgba(255,255,255,0.5)",
+                              fontSize: 13,
+                            }}
+                          >
+                            No custom extensions
+                          </span>
+                        </>
+                      )}
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Action Button */}
+                {!isCurrent && plan.tier !== "free" && (
+                  <button
+                    onClick={() => handleUpgrade(plan.tier)}
+                    disabled={loading}
+                    style={{
+                      width: "100%",
+                      padding: "12px",
+                      background: isPro
+                        ? "linear-gradient(135deg, #a855f7, #7c3aed)"
+                        : LIME,
+                      border: "none",
+                      borderRadius: 12,
+                      color: isPro ? "#fff" : "#080808",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      letterSpacing: "0.5px",
+                      cursor: loading ? "not-allowed" : "pointer",
+                      transition: "all 0.2s ease",
+                      opacity: loading ? 0.6 : 1,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!loading)
+                        e.target.style.transform = "translateY(-2px)";
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!loading) e.target.style.transform = "translateY(0)";
+                    }}
+                  >
+                    {loading
+                      ? "PROCESSING..."
+                      : `UPGRADE TO ${plan.tier.toUpperCase()}`}
+                  </button>
+                )}
+
+                {isCurrent && (
+                  <div
+                    style={{
+                      width: "100%",
+                      padding: "12px",
+                      background: "rgba(255,255,255,0.03)",
+                      border: `1px solid ${BORDER}`,
+                      borderRadius: 12,
+                      textAlign: "center",
+                      color: "rgba(255,255,255,0.5)",
+                      fontSize: 13,
+                      fontWeight: 500,
+                    }}
+                  >
+                    CURRENT PLAN
+                  </div>
+                )}
+
+                {!isCurrent && plan.tier === "free" && (
+                  <div
+                    style={{
+                      width: "100%",
+                      padding: "12px",
+                      background: "rgba(255,255,255,0.02)",
+                      border: `1px solid ${BORDER}`,
+                      borderRadius: 12,
+                      textAlign: "center",
+                      color: "rgba(255,255,255,0.4)",
+                      fontSize: 13,
+                    }}
+                  >
+                    FREE FOREVER
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* FAQ Section */}
+        <div
+          style={{
+            animation: "slideIn 0.5s ease-out 0.4s backwards",
+          }}
+        >
           <div
-            key={plan.tier}
-            className={`bg-gray-900 rounded-xl border-2 p-5 sm:p-6 transition-shadow hover:shadow-sm ${
-              currentTier === plan.tier ? 'border-primary' : 'border-gray-800'
-            }`}
+            style={{
+              background: "rgba(10,10,10,0.6)",
+              backdropFilter: "blur(20px)",
+              borderRadius: 24,
+              border: `1px solid ${BORDER}`,
+              padding: "32px",
+            }}
           >
-            {currentTier === plan.tier && (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-primary text-white mb-4">
-                Current Plan
-              </span>
-            )}
-
-            <h3 className="text-lg sm:text-xl font-semibold text-gray-100 capitalize">{plan.tier}</h3>
-            <div className="mt-2 mb-6">
-              <span className="text-2xl sm:text-3xl font-bold text-gray-100">{plan.price_formatted}</span>
-              {plan.price > 0 && <span className="text-gray-500 text-sm">/month</span>}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                marginBottom: 28,
+              }}
+            >
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  background: `${LIME}15`,
+                  borderRadius: 12,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke={LIME}
+                  strokeWidth="1.5"
+                >
+                  <path d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h2 style={{ fontSize: 20, fontWeight: 600, color: "#fff" }}>
+                Frequently Asked Questions
+              </h2>
             </div>
 
-            <ul className="space-y-3 mb-6">
-              <li className="flex items-center gap-2.5 text-sm">
-                <svg className="w-5 h-5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-300">{plan.limits?.max_databases ?? 'Unlimited'} databases</span>
-              </li>
-              <li className="flex items-center gap-2.5 text-sm">
-                <svg className="w-5 h-5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-300">
-                  {plan.limits?.max_storage_mb == null
-                    ? 'Unlimited'
-                    : plan.limits.max_storage_mb >= 1000
-                      ? `${plan.limits.max_storage_mb / 1000} GB`
-                      : `${plan.limits.max_storage_mb} MB`} storage/db
-                </span>
-              </li>
-              <li className="flex items-center gap-2.5 text-sm">
-                <svg className="w-5 h-5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-300">{plan.limits?.max_connections ?? 'Unlimited'} connections/db</span>
-              </li>
-              <li className="flex items-center gap-2.5 text-sm">
-                <svg className="w-5 h-5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-gray-300">
-                  {plan.limits?.max_rows_per_table == null || plan.limits.max_rows_per_table === -1
-                    ? 'Unlimited'
-                    : plan.limits.max_rows_per_table.toLocaleString()} rows/table
-                </span>
-              </li>
-              <li className="flex items-center gap-2.5 text-sm">
-                {plan.limits?.backup_retention_days > 0 ? (
-                  <>
-                    <svg className="w-5 h-5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span className="text-gray-300">{plan.limits.backup_retention_days} day backups</span>
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-5 h-5 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    <span className="text-gray-400">No backups</span>
-                  </>
-                )}
-              </li>
-              <li className="flex items-center gap-2.5 text-sm">
-                {plan.features?.custom_extensions ? (
-                  <>
-                    <svg className="w-5 h-5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span className="text-gray-300">Custom extensions</span>
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-5 h-5 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    <span className="text-gray-400">No custom extensions</span>
-                  </>
-                )}
-              </li>
-            </ul>
-
-            {currentTier !== plan.tier && plan.tier !== 'free' && (
-              <button
-                onClick={() => handleUpgrade(plan.tier)}
-                disabled={loading}
-                className={`w-full py-2.5 px-4 rounded-lg text-sm font-medium transition-all disabled:opacity-50 ${
-                  plan.tier === 'pro'
-                    ? 'bg-purple-600 text-white hover:bg-purple-700'
-                    : 'bg-primary text-white hover:bg-primary/90'
-                }`}
-              >
-                {loading ? 'Processing...' : `Upgrade to ${plan.tier}`}
-              </button>
-            )}
-
-            {currentTier === plan.tier && (
-              <div className="w-full py-2.5 px-4 rounded-lg text-sm font-medium bg-gray-800 text-center text-gray-500">
-                Current Plan
+            <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+              <div>
+                <h3
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 600,
+                    color: "#fff",
+                    marginBottom: 8,
+                  }}
+                >
+                  Can I cancel anytime?
+                </h3>
+                <p
+                  style={{
+                    fontSize: 13,
+                    color: "rgba(255,255,255,0.6)",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  Yes, you can cancel your subscription at any time. Your plan
+                  will remain active until the end of the billing period, and
+                  you won't be charged again.
+                </p>
               </div>
-            )}
-          </div>
-        ))}
-      </div>
 
-      {/* FAQ */}
-      <div className="bg-gray-900 rounded-xl border border-gray-800 p-4 sm:p-6">
-        <h2 className="text-base sm:text-lg font-semibold text-gray-100 mb-4">Frequently Asked Questions</h2>
-        <div className="space-y-4 sm:space-y-5">
-          <div>
-            <h3 className="font-medium text-gray-100 mb-1 text-sm sm:text-base">Can I cancel anytime?</h3>
-            <p className="text-sm text-gray-500 leading-relaxed">Yes, you can cancel your subscription at any time. Your plan will remain active until the end of the billing period.</p>
-          </div>
-          <div>
-            <h3 className="font-medium text-gray-100 mb-1 text-sm sm:text-base">What happens to my data if I downgrade?</h3>
-            <p className="text-sm text-gray-500 leading-relaxed">Your data remains safe. If you exceed the new plan&apos;s limits, you won&apos;t be able to add more data until you&apos;re within limits or upgrade again.</p>
-          </div>
-          <div>
-            <h3 className="font-medium text-gray-100 mb-1 text-sm sm:text-base">Do you offer refunds?</h3>
-            <p className="text-sm text-gray-500 leading-relaxed">We offer a 7-day money-back guarantee for first-time subscribers.</p>
+              <div>
+                <h3
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 600,
+                    color: "#fff",
+                    marginBottom: 8,
+                  }}
+                >
+                  What happens to my data if I downgrade?
+                </h3>
+                <p
+                  style={{
+                    fontSize: 13,
+                    color: "rgba(255,255,255,0.6)",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  Your data remains safe. If you exceed the new plan's limits,
+                  you won't be able to add more data until you're within limits
+                  or upgrade again. No data will be deleted.
+                </p>
+              </div>
+
+              <div>
+                <h3
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 600,
+                    color: "#fff",
+                    marginBottom: 8,
+                  }}
+                >
+                  Do you offer refunds?
+                </h3>
+                <p
+                  style={{
+                    fontSize: 13,
+                    color: "rgba(255,255,255,0.6)",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  We offer a 7-day money-back guarantee for first-time
+                  subscribers. If you're not satisfied, contact our support team
+                  for a full refund.
+                </p>
+              </div>
+
+              <div>
+                <h3
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 600,
+                    color: "#fff",
+                    marginBottom: 8,
+                  }}
+                >
+                  Can I switch between plans?
+                </h3>
+                <p
+                  style={{
+                    fontSize: 13,
+                    color: "rgba(255,255,255,0.6)",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  Absolutely! You can upgrade or downgrade your plan at any
+                  time. Changes take effect immediately, and we'll prorate the
+                  difference.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
