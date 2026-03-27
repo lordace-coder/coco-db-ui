@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { db } from "@/lib/cocobase";
+import { useRouter } from "next/navigation"; // 1. Import this at the top
 
 const F = "'IBM Plex Mono',monospace";
 const S = "'Instrument Serif',Georgia,serif";
@@ -287,6 +288,7 @@ export default function LoginPage() {
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 60);
@@ -298,7 +300,11 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      await db.auth.login({ email, password });
+      const res = await db.auth.login({ email, password });
+      if (res.requires_2fa) {
+        // handle 2fa flow here
+        router.push("/2fa?email="+email);
+      }
     } catch {
       setError("Invalid email or password");
       setLoading(false);
