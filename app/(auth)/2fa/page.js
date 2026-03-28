@@ -177,7 +177,7 @@ function MiniTerminal2FA() {
 }
 
 /* ═══════════════ MAIN 2FA PAGE (Matched to Inspiration) ═══════════════ */
-export default function TwoFactorPage() {
+function TwoFactorPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [mounted, setMounted] = useState(false);
@@ -242,7 +242,7 @@ export default function TwoFactorPage() {
   }, [code]);
 
   return (
-    <Suspense>
+    <>
       <style>{STYLES}</style>
       <div className="login-root">
         <div className="bg-blobs" aria-hidden />
@@ -555,6 +555,14 @@ export default function TwoFactorPage() {
           </div>
         </div>
       </div>
+    </>
+  );
+}
+
+export default function TwoFactorPage() {
+  return (
+    <Suspense>
+      <TwoFactorPageInner />
     </Suspense>
   );
 }
