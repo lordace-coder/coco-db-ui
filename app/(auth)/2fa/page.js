@@ -1,7 +1,7 @@
 "use client";
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { db } from "@/lib/cocobase";
 
@@ -242,7 +242,7 @@ export default function TwoFactorPage() {
   }, [code]);
 
   return (
-    <>
+    <Suspense>
       <style>{STYLES}</style>
       <div className="login-root">
         <div className="bg-blobs" aria-hidden />
@@ -555,7 +555,7 @@ export default function TwoFactorPage() {
           </div>
         </div>
       </div>
-    </>
+    </Suspense>
   );
 }
 
