@@ -869,6 +869,7 @@ export default function DatabaseDetailPage() {
                       { label:'Port',     value: connectionInfo.port,     copy:false },
                       { label:'Database', value: connectionInfo.database, copy:true },
                       { label:'User',     value: connectionInfo.username, copy:true },
+                      { label:'Password', value: connectionInfo.password, copy:true, secret:true },
                     ].map((f, i) => (
                       <div key={i} className="conn-field-row" style={{
                         display:'flex', alignItems:'center',
@@ -886,7 +887,7 @@ export default function DatabaseDetailPage() {
                             fontSize:11.5, color:'rgba(255,255,255,.55)',
                             fontFamily:F, letterSpacing:.3,
                           }}>
-                            {f.value}
+                            {f.secret ? '••••••••••••' : f.value}
                           </div>
                         </div>
                         {f.copy && f.value && (
