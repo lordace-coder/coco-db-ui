@@ -732,7 +732,7 @@ function DashMockup() {
             letterSpacing: 1,
           }}
         >
-          vs AWS RDS
+          vs others
         </div>
         <div
           style={{ fontFamily: S, fontSize: 20, color: LIME, lineHeight: 1 }}
@@ -827,205 +827,6 @@ function Testi({ quote, name, role, company, avatar }) {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/* ─── COMPARISON TABLE ───────────────────────────────────────── */
-function CompTable() {
-  const rows = [
-    {
-      feature: "Scale to zero",
-      coco: true,
-      neon: true,
-      supa: "partial",
-      aws: false,
-    },
-    {
-      feature: "Vanilla Postgres",
-      coco: true,
-      neon: true,
-      supa: true,
-      aws: true,
-    },
-    {
-      feature: "Free tier",
-      coco: "5 GB",
-      neon: "0.5 GB",
-      supa: "500 MB",
-      aws: false,
-    },
-    {
-      feature: "Instant branching",
-      coco: true,
-      neon: true,
-      supa: "partial",
-      aws: false,
-    },
-    {
-      feature: "Avg deploy time",
-      coco: "1.8s",
-      neon: "~3s",
-      supa: "~5s",
-      aws: "8+ min",
-    },
-    {
-      feature: "Pay for idle",
-      coco: false,
-      neon: false,
-      supa: false,
-      aws: true,
-    },
-    {
-      feature: "Cold start",
-      coco: "<500ms",
-      neon: "~150ms",
-      supa: "N/A",
-      aws: "N/A",
-    },
-    {
-      feature: "No vendor lock-in",
-      coco: true,
-      neon: true,
-      supa: "partial",
-      aws: false,
-    },
-  ];
-  const cols = [
-    { key: "coco", label: "CocoDB", highlight: true },
-    { key: "neon", label: "Neon" },
-    { key: "supa", label: "Supabase" },
-    { key: "aws", label: "AWS RDS" },
-  ];
-  const cell = (v, highlight) => {
-    if (v === true)
-      return (
-        <span
-          style={{
-            color: highlight ? LIME : "rgba(0,255,209,.7)",
-            fontSize: 14,
-          }}
-        >
-          ✓
-        </span>
-      );
-    if (v === false)
-      return (
-        <span style={{ color: "rgba(255,80,80,.5)", fontSize: 12 }}>✗</span>
-      );
-    if (v === "partial")
-      return (
-        <span
-          style={{ color: "rgba(255,180,60,.6)", fontSize: 11, fontFamily: F }}
-        >
-          partial
-        </span>
-      );
-    return (
-      <span
-        style={{
-          color: highlight ? LIME : "rgba(255,255,255,.45)",
-          fontFamily: F,
-          fontSize: 11,
-        }}
-      >
-        {v}
-      </span>
-    );
-  };
-  return (
-    <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-      <table
-        style={{ width: "100%", borderCollapse: "collapse", minWidth: 520 }}
-      >
-        <thead>
-          <tr>
-            <th
-              style={{
-                padding: "12px 16px",
-                textAlign: "left",
-                fontSize: 9,
-                letterSpacing: 2,
-                color: "rgba(255,255,255,.2)",
-                textTransform: "uppercase",
-                fontFamily: F,
-                fontWeight: 600,
-                borderBottom: "1px solid rgba(255,255,255,.06)",
-              }}
-            >
-              Feature
-            </th>
-            {cols.map((c) => (
-              <th
-                key={c.key}
-                style={{
-                  padding: "12px 16px",
-                  textAlign: "center",
-                  fontSize: 10,
-                  letterSpacing: 1.5,
-                  color: c.highlight ? LIME : "rgba(255,255,255,.25)",
-                  textTransform: "uppercase",
-                  fontFamily: F,
-                  fontWeight: 700,
-                  borderBottom: `1px solid ${c.highlight ? "rgba(200,255,0,.2)" : "rgba(255,255,255,.06)"}`,
-                  background: c.highlight
-                    ? "rgba(200,255,0,.025)"
-                    : "transparent",
-                  borderRadius: c.highlight ? "4px 4px 0 0" : 0,
-                }}
-              >
-                {c.label}
-                {c.highlight && (
-                  <span
-                    style={{
-                      display: "block",
-                      fontSize: 7,
-                      letterSpacing: 2,
-                      color: `${LIME}60`,
-                      marginTop: 2,
-                    }}
-                  >
-                    ★ BEST
-                  </span>
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr
-              key={i}
-              style={{ borderBottom: "1px solid rgba(255,255,255,.04)" }}
-            >
-              <td
-                style={{
-                  padding: "13px 16px",
-                  fontSize: 12,
-                  color: "rgba(255,255,255,.4)",
-                  fontFamily: F,
-                }}
-              >
-                {r.feature}
-              </td>
-              {cols.map((c) => (
-                <td
-                  key={c.key}
-                  style={{
-                    padding: "13px 16px",
-                    textAlign: "center",
-                    background: c.highlight
-                      ? "rgba(200,255,0,.015)"
-                      : "transparent",
-                  }}
-                >
-                  {cell(r[c.key], c.highlight)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -1785,7 +1586,7 @@ export default function CocoDB() {
                   paddingLeft: 4,
                 }}
               >
-                cheaper than neon
+                cheaper than others
               </div>
             </Reveal>
           </div>
@@ -1816,10 +1617,10 @@ export default function CocoDB() {
                   maxWidth: 460,
                 }}
               >
-                AWS RDS bills you $145/mo whether you have one user or a
-                million. Neon's free tier caps at 0.5GB. CocoDB gives you 5GB
-                free, scale-to-zero on every plan, and charges only for actual
-                compute used.
+                Most providers bill you $145/mo whether you have one user or a
+                million. Others cap their free tier at 0.5GB. CocoDB gives you
+                5GB free, scale-to-zero on every plan, and charges only for
+                actual compute used.
               </p>
             </Reveal>
           </div>
@@ -2192,81 +1993,6 @@ export default function CocoDB() {
         </Reveal>
       </section>
 
-      {/* ═══ COMPARISON TABLE ═══ */}
-      <section
-        style={{
-          padding: "clamp(60px,8vw,110px) clamp(20px,5vw,60px)",
-          borderTop: "1px solid rgba(255,255,255,.04)",
-        }}
-      >
-        <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <Reveal>
-            <div
-              style={{
-                textAlign: "center",
-                marginBottom: "clamp(32px,4vw,56px)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 10,
-                  letterSpacing: 5,
-                  color: "rgba(255,255,255,.2)",
-                  textTransform: "uppercase",
-                  fontWeight: 600,
-                  marginBottom: 16,
-                }}
-              >
-                How we compare
-              </div>
-              <h2
-                style={{
-                  fontSize: "clamp(28px,5vw,58px)",
-                  fontFamily: S,
-                  fontWeight: 400,
-                  letterSpacing: "-.03em",
-                  lineHeight: 1,
-                }}
-              >
-                The honest comparison.
-                <br />
-                <span
-                  style={{ fontStyle: "italic", color: "rgba(255,255,255,.2)" }}
-                >
-                  You deserve the full picture.
-                </span>
-              </h2>
-            </div>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <div
-              style={{
-                background: "rgba(255,255,255,.015)",
-                border: "1px solid rgba(255,255,255,.06)",
-                borderRadius: 16,
-                overflow: "hidden",
-              }}
-            >
-              <CompTable />
-            </div>
-          </Reveal>
-          <Reveal delay={0.2}>
-            <p
-              style={{
-                textAlign: "center",
-                marginTop: 16,
-                fontSize: 11,
-                color: "rgba(255,255,255,.15)",
-                fontFamily: F,
-              }}
-            >
-              * Data sourced from public documentation. Neon experienced 3 major
-              outages in 2025 including a 5.5hr incident in May.
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
       {/* ═══ SOCIAL PROOF ═══ */}
       <section
         style={{
@@ -2421,7 +2147,7 @@ export default function CocoDB() {
                   lineHeight: 1.75,
                 }}
               >
-                Scale-to-zero on every plan. No credit card for Hobby.
+                No credit card required for the Free plan.
               </p>
             </div>
           </Reveal>
@@ -2436,50 +2162,49 @@ export default function CocoDB() {
           >
             {[
               {
-                name: "Hobby",
+                name: "Free",
                 price: "0",
                 unit: "forever free",
                 color: "rgba(255,255,255,.25)",
                 features: [
-                  "1 Postgres instance",
-                  "5 GB storage",
-                  "Scale to zero",
-                  "100K queries/day",
-                  "Community support",
+                  "2 databases",
+                  "100 MB storage per database",
+                  "5 connections per database",
+                  "10K rows per table",
+                  "No automated backups",
                 ],
                 cta: "Start free",
                 ghost: true,
               },
               {
-                name: "Pro",
-                price: "12",
+                name: "Hobby",
+                price: "5",
                 unit: "/month",
                 color: LIME,
                 pop: true,
                 features: [
-                  "Unlimited instances",
-                  "50 GB storage",
-                  "Unlimited queries",
-                  "DB branching",
-                  "Priority support",
-                  "Global replicas",
+                  "5 databases",
+                  "1 GB storage per database",
+                  "20 connections per database",
+                  "100K rows per table",
+                  "7-day backup retention",
                 ],
-                cta: "Get Pro",
+                cta: "Get Hobby",
               },
               {
-                name: "Scale",
-                price: "49",
+                name: "Pro",
+                price: "25",
                 unit: "/month",
                 color: TEAL,
                 features: [
-                  "Everything in Pro",
-                  "500 GB storage",
-                  "Dedicated compute",
-                  "SOC2 + HIPAA ready",
-                  "SLA guarantee",
-                  "Custom regions",
+                  "20 databases",
+                  "10 GB storage per database",
+                  "100 connections per database",
+                  "Unlimited rows per table",
+                  "30-day backup retention",
+                  "Custom PostgreSQL extensions",
                 ],
-                cta: "Get Scale",
+                cta: "Get Pro",
                 ghost: true,
               },
             ].map((tier, i) => (
@@ -2637,8 +2362,8 @@ export default function CocoDB() {
                 letterSpacing: 0.8,
               }}
             >
-              All plans include scale-to-zero, automated backups, and SSL · No
-              credit card required for Hobby
+              All paid plans include automated backups and SSL · No credit card
+              required for Free
             </p>
           </Reveal>
         </div>
@@ -2675,8 +2400,8 @@ export default function CocoDB() {
         </Reveal>
         {[
           {
-            q: "Is this really different from Neon?",
-            a: "Neon and CocoDB are both serverless Postgres with scale-to-zero. The key differences: CocoDB has a 5GB free tier vs Neon's 0.5GB, our cold start is under 500ms vs Neon's ~150ms (though Neon is faster here), and we haven't experienced a production outage since launch. Neon had 3 major incidents in 2025 including a 5.5-hour outage in May.",
+            q: "What makes CocoDB different?",
+            a: "CocoDB is serverless Postgres with true scale-to-zero. You get a 5GB free tier, cold starts under 500ms, instant branching, and you only pay for actual compute used — not idle time.",
           },
           {
             q: "Will it work with my existing Postgres setup?",
@@ -2687,16 +2412,16 @@ export default function CocoDB() {
             a: "Your Postgres compute pauses after a configurable idle period (default: 5 minutes). When a new connection arrives, it wakes in under 500ms — fast enough that the first query succeeds without timing out. Storage persists while paused.",
           },
           {
-            q: "Can I migrate from Supabase or Neon?",
-            a: "Yes. Since we run standard Postgres, a pg_dump from either platform and a pg_restore into CocoDB is all it takes. We also have a one-click migration tool in the dashboard for Neon projects.",
+            q: "Can I migrate my existing database?",
+            a: "Yes. Since we run standard Postgres, a pg_dump from any platform and a pg_restore into CocoDB is all it takes. We also have a one-click migration tool in the dashboard.",
           },
           {
             q: "Is there a free tier for serious projects?",
-            a: "The Hobby tier is 5 GB with scale-to-zero and 100K queries/day — enough to run a real side project or MVP indefinitely. No time limits, no credit card, no 'free trial' expiry.",
+            a: "The Free tier is 2 databases with scale-to-zero — enough to run a real side project or MVP indefinitely. No time limits, no credit card, no 'free trial' expiry.",
           },
           {
             q: "What's the catch?",
-            a: "We're in public beta, so we're smaller than Neon and Supabase. We don't yet have advanced features like logical replication or custom extensions on the free tier. If you need those today, Supabase is a better fit. We're building fast — those are on the roadmap.",
+            a: "We're in public beta, so we're still growing. We don't yet have advanced features like logical replication or custom extensions on the free tier. We're building fast — those are on the roadmap.",
           },
         ].map((item, i) => (
           <Reveal key={i} delay={i * 0.05}>
@@ -2849,11 +2574,7 @@ export default function CocoDB() {
                   "Roadmap",
                 ],
               },
-              {
-                t: "Compare",
-                i: ["vs Neon", "vs Supabase", "vs AWS RDS", "vs PlanetScale"],
-              },
-              { t: "Company", i: ["About", "Blog", "Careers"] },
+{ t: "Company", i: ["About", "Blog", "Careers"] },
               { t: "Legal", i: ["Privacy", "Terms", "SLA"] },
             ].map((col) => (
               <div key={col.t}>
