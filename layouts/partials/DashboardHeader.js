@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotificationStore } from '@/store';
 import { useSidebar } from '@/app/(dashboard)/layout';
@@ -41,6 +42,7 @@ export default function DashboardHeader() {
 
   const { user, signOut, loading: authLoading } = useAuth();
   const { setSidebarOpen } = useSidebar() || {};
+  const router = useRouter();
   const {
     unreadNotifications,
     fetchUnreadNotifications,
@@ -122,9 +124,8 @@ export default function DashboardHeader() {
 
           {/* Mobile hamburger */}
           <button
-            className="hdr-icon-btn"
+            className="hdr-icon-btn hdr-hamburger"
             onClick={() => setSidebarOpen?.(true)}
-            style={{ display: 'none' }} /* shown via media query below — handled by parent layout */
             aria-label="Open menu"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
@@ -135,7 +136,7 @@ export default function DashboardHeader() {
           </button>
 
           {/* Search */}
-          <div style={{
+          <div className="hdr-search" style={{
             position: 'relative', flex: 1, maxWidth: 380,
             transition: 'max-width .3s',
           }}>
@@ -156,7 +157,15 @@ export default function DashboardHeader() {
               onChange={e => setSearchVal(e.target.value)}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              placeholder="Search databases, tables…"
+              onKeyDown={e => {
+                if (e.key === 'Enter' && searchVal.trim()) {
+                  router.push(`/databases?search=${encodeURIComponent(searchVal.trim())}`);
+                  setSearchVal('');
+                  e.currentTarget.blur();
+                }
+                if (e.key === 'Escape') { setSearchVal(''); e.currentTarget.blur(); }
+              }}
+              placeholder="Search databases… (Enter to go)"
               style={{
                 width: '100%', height: 34,
                 paddingLeft: 34, paddingRight: 52,
@@ -411,7 +420,8 @@ export default function DashboardHeader() {
             from { opacity: 0; transform: translateY(-6px) scale(.98); }
             to   { opacity: 1; transform: none; }
           }
-          @media (max-width: 1024px) {
+          .hdr-hamburger { display: none; }
+          @media (max-width: 1023px) {
             .hdr-hamburger { display: flex !important; }
             .hdr-search    { display: none  !important; }
           }

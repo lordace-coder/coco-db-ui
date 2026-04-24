@@ -113,12 +113,11 @@ export default function NewDatabasePage() {
         @keyframes shimmer { 0%{ background-position:-200% 0; } 100%{ background-position:200% 0; } }
         @keyframes spin    { to{ transform:rotate(360deg); } }
         @keyframes blink   { 0%,49%{ opacity:1; } 50%,100%{ opacity:0; } }
-        @keyframes spin-border { to{ transform:rotate(360deg); } }
 
         .db-input {
           flex:1; background:transparent; border:none; outline:none;
           font-family:${F}; font-size:13px; color:#fff;
-          letter-spacing:.3px; padding:0;
+          letter-spacing:.3px; padding:0; min-width:0;
           caret-color:${LIME};
         }
         .db-input::placeholder { color:rgba(255,255,255,.2); }
@@ -144,19 +143,26 @@ export default function NewDatabasePage() {
           color:rgba(255,255,255,.6) !important;
         }
 
+        .new-db-wrapper { padding:24px 16px 80px; }
+        .new-db-card-body { padding:24px 18px 20px; }
+        .feature-grid { grid-template-columns:1fr 1fr; }
+        .actions-row { flex-direction:row; }
+        .term-line { white-space:pre-wrap; word-break:break-all; }
+
+        @media(max-width:480px){
+          .new-db-wrapper { padding:16px 12px 80px; }
+          .new-db-card-body { padding:18px 14px 16px; }
+          .feature-grid { grid-template-columns:1fr; }
+          .actions-row { flex-direction:column; }
+          .pg-version-badge { display:none; }
+        }
+
         ::-webkit-scrollbar { width:2px; }
         ::-webkit-scrollbar-thumb { background:${LIME}40; border-radius:2px; }
         ::selection { background:rgba(200,255,0,.16); }
       `}</style>
 
-      <div
-        style={{
-          fontFamily: F,
-          color: "#fff",
-          minHeight: "100vh",
-          padding: "32px 24px 80px",
-        }}
-      >
+      <div className="new-db-wrapper" style={{ fontFamily: F, color: "#fff", minHeight: "100vh" }}>
         <div style={{ maxWidth: 580, margin: "0 auto" }}>
           {/* ── BREADCRUMB ── */}
           <div
@@ -322,7 +328,7 @@ export default function NewDatabasePage() {
             />
 
             {/* Card body */}
-            <div style={{ padding: "32px 32px 28px" }}>
+            <div className="new-db-card-body" style={{ padding: "32px 32px 28px" }}>
               {/* ── ERROR ── */}
               {error && (
                 <div
@@ -469,10 +475,10 @@ export default function NewDatabasePage() {
                         color: "rgba(255,255,255,.18)",
                         fontFamily: F,
                         letterSpacing: 0.3,
+                        lineHeight: 1.6,
                       }}
                     >
-                      Lowercase, numbers, hyphens only · leave blank for
-                      auto-name
+                      Lowercase, numbers, hyphens · blank for auto-name
                     </span>
                     {nameSuffix.length === 1 && (
                       <span
@@ -582,7 +588,7 @@ export default function NewDatabasePage() {
                         >
                           PostgreSQL {v}
                           {v === "17" && (
-                            <span style={{
+                            <span className="pg-version-badge" style={{
                               marginLeft: 6,
                               fontSize: 7.5,
                               letterSpacing: 1.2,
@@ -674,6 +680,7 @@ export default function NewDatabasePage() {
 
                   {/* Feature grid */}
                   <div
+                    className="feature-grid"
                     style={{
                       display: "grid",
                       gridTemplateColumns: "1fr 1fr",
@@ -731,7 +738,7 @@ export default function NewDatabasePage() {
                 </div>
 
                 {/* ── ACTIONS ── */}
-                <div style={{ display: "flex", gap: 10 }}>
+                <div className="actions-row" style={{ display: "flex", gap: 10 }}>
                   <button
                     type="submit"
                     className="submit-btn"
@@ -860,13 +867,13 @@ export default function NewDatabasePage() {
                 {termLines.map((l, i) => (
                   <div
                     key={i}
+                    className="term-line"
                     style={{
                       fontSize: 11,
                       color: l.color,
                       lineHeight: 1.9,
                       minHeight: l.text ? 20 : 8,
                       fontFamily: F,
-                      whiteSpace: "pre",
                       animation: "fadeUp .2s ease both",
                     }}
                   >

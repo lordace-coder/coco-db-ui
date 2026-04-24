@@ -65,7 +65,7 @@ export function AuthProvider({ children }) {
     loading,
     setUser,
     signOut,
-    isAuthenticated: !loading && user !== null && (db.auth.isAuthenticated?.() ?? false),
+    isAuthenticated: !loading && user !== null,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useDatabaseStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -294,7 +295,7 @@ function GridCard({ db, i, mounted }) {
                     marginTop: 2,
                   }}
                 >
-                  {db.region || "us-east-1"} · pg16
+                  {db.region || "us-east-1"} · pg{db.pg_version || "16"}
                 </div>
               </div>
             </div>
@@ -635,9 +636,10 @@ function ListRow({ db, i, mounted }) {
 export default function DatabasesPage() {
   const { databases, fetchDatabases, loading } = useDatabaseStore();
   const { loading: authLoading } = useAuth();
+  const searchParams = useSearchParams();
 
   const [viewMode, setViewMode] = useState("grid");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
   const [filterStatus, setFilterStatus] = useState("all");
   const [mounted, setMounted] = useState(false);
   const searchRef = useRef(null);
@@ -645,6 +647,11 @@ export default function DatabasesPage() {
   useEffect(() => {
     if (!authLoading) fetchDatabases().catch(console.error);
   }, [authLoading, fetchDatabases]);
+
+  useEffect(() => {
+    const q = searchParams.get("search");
+    if (q) setSearchQuery(q);
+  }, [searchParams]);
 
   useEffect(() => {
     setTimeout(() => setMounted(true), 80);
