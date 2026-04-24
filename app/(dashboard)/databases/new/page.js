@@ -50,6 +50,7 @@ const DEPLOY_LINES = [
 
 export default function NewDatabasePage() {
   const [nameSuffix, setNameSuffix] = useState("");
+  const [pgVersion, setPgVersion] = useState("16");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
@@ -79,7 +80,7 @@ export default function NewDatabasePage() {
     );
 
     try {
-      const database = await databasesApi.create(nameSuffix);
+      const database = await databasesApi.create(nameSuffix, pgVersion);
       timers.forEach(clearTimeout);
       /* Small delay so the terminal animation gets a moment to breathe */
       setTimeout(() => router.push(`/databases/${database.id}`), 400);
@@ -271,7 +272,7 @@ export default function NewDatabasePage() {
                     fontWeight: 600,
                   }}
                 >
-                  Postgres 16 · Scale-to-zero
+                  Postgres {pgVersion} · Scale-to-zero
                 </span>
               </div>
               <h1
@@ -538,6 +539,69 @@ export default function NewDatabasePage() {
                     />
                   </div>
                 )}
+
+                {/* ── PG VERSION SELECTOR ── */}
+                <div style={{ marginBottom: 28 }}>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: 9,
+                      letterSpacing: 2.5,
+                      color: "rgba(255,255,255,.2)",
+                      textTransform: "uppercase",
+                      fontWeight: 700,
+                      marginBottom: 10,
+                    }}
+                  >
+                    PostgreSQL Version
+                  </label>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    {["16", "17"].map((v) => {
+                      const active = pgVersion === v;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setPgVersion(v)}
+                          disabled={loading}
+                          style={{
+                            flex: 1,
+                            padding: "12px 0",
+                            background: active ? `${LIME}12` : "rgba(255,255,255,.04)",
+                            border: `1px solid ${active ? `${LIME}40` : "rgba(255,255,255,.09)"}`,
+                            borderRadius: 10,
+                            fontFamily: F,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            letterSpacing: 0.5,
+                            color: active ? LIME : "rgba(255,255,255,.3)",
+                            cursor: loading ? "not-allowed" : "pointer",
+                            transition: "all .2s",
+                            boxShadow: active ? `0 0 0 1px ${LIME}18` : "none",
+                          }}
+                        >
+                          PostgreSQL {v}
+                          {v === "17" && (
+                            <span style={{
+                              marginLeft: 6,
+                              fontSize: 7.5,
+                              letterSpacing: 1.2,
+                              background: `${TEAL}20`,
+                              color: TEAL,
+                              border: `1px solid ${TEAL}30`,
+                              borderRadius: 4,
+                              padding: "1px 5px",
+                              fontWeight: 700,
+                              verticalAlign: "middle",
+                            }}>
+                              LATEST
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 {/* ── FREE TIER INFO ── */}
                 <div

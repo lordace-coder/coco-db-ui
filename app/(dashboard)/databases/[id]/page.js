@@ -299,7 +299,7 @@ export default function DatabaseDetailPage() {
   const maskedConn     = connectionInfo?.connection_string?.replace(/:[^:@]+@/, ':••••••••@');
   const canDelete      = deleteConfirm === db.db_name;
 
-  const TABS = ['overview', 'connection', 'backups'];
+  const TABS = ['overview', 'connection', 'extensions', 'backups'];
 
   return (
     <>
@@ -433,7 +433,6 @@ export default function DatabaseDetailPage() {
                 {/* Meta chips */}
                 {[
                   db.region || 'us-east-1',
-                  `Postgres 16`,
                   `Created ${new Date(db.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`,
                 ].map((m, i) => (
                   <span key={i} style={{
@@ -443,6 +442,17 @@ export default function DatabaseDetailPage() {
                     {m}
                   </span>
                 ))}
+                {/* PG version badge */}
+                <span style={{
+                  display:'inline-flex', alignItems:'center', gap:4,
+                  background:'rgba(0,255,209,.07)',
+                  border:'1px solid rgba(0,255,209,.2)',
+                  borderRadius:100, padding:'3px 9px',
+                  fontSize:8.5, color:TEAL, fontWeight:700,
+                  letterSpacing:1.2, textTransform:'uppercase', fontFamily:F,
+                }}>
+                  PG {db.pg_version || '16'}
+                </span>
               </div>
             </div>
           </div>
@@ -745,7 +755,7 @@ export default function DatabaseDetailPage() {
                 {[
                   { label:'ID',       value: db.id,           mono:true  },
                   { label:'Name',     value: db.db_name,      mono:true  },
-                  { label:'Type',     value: 'PostgreSQL 16', mono:false },
+                  { label:'Type',     value: `PostgreSQL ${db.pg_version || '16'}`, mono:false },
                   { label:'Plan',     value: db.plan || 'Free', mono:false },
                   { label:'Region',   value: db.region || 'us-east-1', mono:false },
                   { label:'Created',  value: new Date(db.created_at).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}), mono:false },
@@ -900,6 +910,71 @@ export default function DatabaseDetailPage() {
               </div>
             </Panel>
           </div>
+        )}
+
+        {/* ══ EXTENSIONS TAB ══ */}
+        {activeTab === 'extensions' && (
+          <Panel accent={VIOLET} style={{ animation:'fadeUp .4s ease both' }}>
+            <div style={{
+              padding:'14px 22px', borderBottom:'1px solid rgba(255,255,255,.05)',
+              display:'flex', justifyContent:'space-between', alignItems:'center',
+            }}>
+              <span style={{ fontFamily:S, fontSize:18, color:'#fff' }}>Extensions</span>
+              <Link href={`/databases/${id}/extensions`} style={{
+                display:'inline-flex', alignItems:'center', gap:6,
+                background:`${VIOLET}14`, border:`1px solid ${VIOLET}30`,
+                borderRadius:8, padding:'7px 14px',
+                fontSize:10, fontWeight:700, letterSpacing:.8,
+                fontFamily:F, color:VIOLET, textDecoration:'none',
+                transition:'all .2s',
+              }}
+                onMouseEnter={e => e.currentTarget.style.background=`${VIOLET}24`}
+                onMouseLeave={e => e.currentTarget.style.background=`${VIOLET}14`}
+              >
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+                  stroke={VIOLET} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+                Manage Extensions
+              </Link>
+            </div>
+            <div style={{ padding:'28px 22px', textAlign:'center' }}>
+              <div style={{
+                width:48, height:48, borderRadius:13,
+                background:`${VIOLET}10`, border:`1px solid ${VIOLET}22`,
+                display:'flex', alignItems:'center', justifyContent:'center',
+                margin:'0 auto 14px',
+              }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                  stroke={VIOLET} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+              </div>
+              <div style={{ fontFamily:S, fontSize:18, color:'rgba(255,255,255,.55)', marginBottom:6 }}>
+                Manage PostgreSQL extensions
+              </div>
+              <p style={{
+                fontSize:11, color:'rgba(255,255,255,.18)', fontFamily:F,
+                lineHeight:1.75, maxWidth:320, margin:'0 auto 22px',
+              }}>
+                Enable pgvector for AI embeddings, PostGIS for geo data, and more — based on your plan.
+              </p>
+              <Link href={`/databases/${id}/extensions`} style={{
+                display:'inline-flex', alignItems:'center', gap:7,
+                padding:'10px 22px',
+                background:VIOLET, color:'#fff',
+                borderRadius:9, fontSize:11, fontWeight:700,
+                letterSpacing:.5, fontFamily:F, textDecoration:'none',
+                boxShadow:`0 4px 18px ${VIOLET}22`,
+              }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+                  stroke="#fff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 3l14 9-14 9V3z"/>
+                </svg>
+                Open Extension Manager
+              </Link>
+            </div>
+          </Panel>
         )}
 
         {/* ══ BACKUPS TAB ══ */}
