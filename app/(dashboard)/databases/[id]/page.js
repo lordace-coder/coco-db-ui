@@ -910,43 +910,79 @@ export default function DatabaseDetailPage() {
             }}>
               <span style={{ fontFamily:S, fontSize:18, color:'#fff' }}>Automatic Backups</span>
             </div>
-            <div style={{ padding:'52px 22px', textAlign:'center' }}>
-              <div style={{
-                width:50, height:50, borderRadius:14,
-                background:`${ORANGE}0E`, border:`1px solid ${ORANGE}22`,
-                display:'flex', alignItems:'center', justifyContent:'center',
-                margin:'0 auto 16px',
-              }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                  stroke={ORANGE} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/>
-                  <line x1="12" y1="3" x2="12" y2="15"/>
-                </svg>
+            {(!db.plan || db.plan.toLowerCase() === 'free') ? (
+              <div style={{ padding:'52px 22px', textAlign:'center' }}>
+                <div style={{
+                  width:50, height:50, borderRadius:14,
+                  background:'rgba(255,255,255,.03)', border:'1px solid rgba(255,255,255,.08)',
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  margin:'0 auto 16px',
+                }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                    stroke="rgba(255,255,255,.25)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0110 0v4"/>
+                  </svg>
+                </div>
+                <div style={{ fontFamily:S, fontSize:20, color:'rgba(255,255,255,.4)', marginBottom:8 }}>
+                  Backups not available
+                </div>
+                <p style={{
+                  fontSize:11, color:'rgba(255,255,255,.18)', fontFamily:F,
+                  lineHeight:1.75, maxWidth:300, margin:'0 auto 24px',
+                }}>
+                  Automatic backups are available on the Hobby and Pro plans. Upgrade to protect your data.
+                </p>
+                <a href="/billing" style={{
+                  display:'inline-block',
+                  padding:'10px 24px',
+                  background:LIME, color:'#080808',
+                  borderRadius:9, fontSize:11, fontWeight:700,
+                  letterSpacing:.8, fontFamily:F, textDecoration:'none',
+                }}>
+                  UPGRADE PLAN
+                </a>
               </div>
-              <div style={{ fontFamily:S, fontSize:20, color:'rgba(255,255,255,.5)', marginBottom:6 }}>
-                Daily backups enabled
+            ) : (
+              <div style={{ padding:'52px 22px', textAlign:'center' }}>
+                <div style={{
+                  width:50, height:50, borderRadius:14,
+                  background:`${ORANGE}0E`, border:`1px solid ${ORANGE}22`,
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  margin:'0 auto 16px',
+                }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                    stroke={ORANGE} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <div style={{ fontFamily:S, fontSize:20, color:'rgba(255,255,255,.5)', marginBottom:6 }}>
+                  Daily backups enabled
+                </div>
+                <p style={{
+                  fontSize:11, color:'rgba(255,255,255,.2)', fontFamily:F,
+                  lineHeight:1.75, maxWidth:320, margin:'0 auto 20px',
+                }}>
+                  Backups are created automatically every day.{' '}
+                  {db.plan?.toLowerCase() === 'hobby' ? '7-day retention.' : '30-day retention.'}
+                </p>
+                <div style={{
+                  display:'inline-flex', alignItems:'center', gap:8,
+                  background:'rgba(255,255,255,.04)',
+                  border:'1px solid rgba(255,255,255,.07)',
+                  borderRadius:9, padding:'9px 18px',
+                }}>
+                  <span style={{ fontSize:9.5, color:'rgba(255,255,255,.25)', fontFamily:F, letterSpacing:.5 }}>
+                    Last backup
+                  </span>
+                  <span style={{ fontSize:11, color:'rgba(255,255,255,.5)', fontFamily:F, fontWeight:600 }}>
+                    {new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+                  </span>
+                </div>
               </div>
-              <p style={{
-                fontSize:11, color:'rgba(255,255,255,.2)', fontFamily:F,
-                lineHeight:1.75, maxWidth:320, margin:'0 auto 20px',
-              }}>
-                Backups are created automatically every day. Retention period depends on your plan.
-              </p>
-              <div style={{
-                display:'inline-flex', alignItems:'center', gap:8,
-                background:'rgba(255,255,255,.04)',
-                border:'1px solid rgba(255,255,255,.07)',
-                borderRadius:9, padding:'9px 18px',
-              }}>
-                <span style={{ fontSize:9.5, color:'rgba(255,255,255,.25)', fontFamily:F, letterSpacing:.5 }}>
-                  Last backup
-                </span>
-                <span style={{ fontSize:11, color:'rgba(255,255,255,.5)', fontFamily:F, fontWeight:600 }}>
-                  {new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
-                </span>
-              </div>
-            </div>
+            )}
           </Panel>
         )}
 
