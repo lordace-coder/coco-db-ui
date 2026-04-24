@@ -906,6 +906,11 @@ function FAQ({ q, a }) {
   );
 }
 
+const LS_CHECKOUT = {
+  hobby: "https://coco-db.lemonsqueezy.com/checkout/buy/f73c3fe5-18e0-4fc4-bd86-69bcd58a1f2e",
+  pro:   "https://coco-db.lemonsqueezy.com/checkout/buy/6d0d81c2-4218-443f-bccd-610fa90a1031",
+};
+
 /* ═══════════════════════════════════════════════════════════════
    MAIN
 ═══════════════════════════════════════════════════════════════ */
@@ -913,7 +918,22 @@ export default function CocoDB() {
   const [loaded, setLoaded] = useState(false);
   const [scrollY, setScrollY] = useState(0);
   const [mouse, setMouse] = useState({ x: 0, y: 0 });
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, loading: authLoading, user } = useAuth();
+
+  const handlePricingCta = (tierName) => {
+    if (tierName === "Free") {
+      window.location.href = isAuthenticated ? "/dashboard" : "/signup";
+      return;
+    }
+    const tier = tierName.toLowerCase();
+    if (isAuthenticated) {
+      // Embed user_id in checkout URL so the webhook can identify them
+      const userId = user?.id || "";
+      window.location.href = `${LS_CHECKOUT[tier]}?checkout[custom][user_id]=${userId}&checkout[custom][tier]=${tier}`;
+    } else {
+      window.location.href = `/signup?plan=${tier}`;
+    }
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setLoaded(true), 100);
@@ -1342,6 +1362,7 @@ export default function CocoDB() {
               >
                 <MagBtn
                   data-tip="deploy"
+                  onClick={() => window.location.href = isAuthenticated ? "/dashboard" : "/signup"}
                   style={{
                     background: LIME,
                     color: "#080808",
@@ -2330,6 +2351,7 @@ export default function CocoDB() {
                   ))}
                   <MagBtn
                     data-tip={tier.name}
+                    onClick={() => handlePricingCta(tier.name)}
                     style={{
                       marginTop: 22,
                       width: "100%",
@@ -2486,6 +2508,7 @@ export default function CocoDB() {
             </p>
             <MagBtn
               data-tip="let's go"
+              onClick={() => window.location.href = isAuthenticated ? "/dashboard" : "/signup"}
               style={{
                 background: LIME,
                 color: "#080808",

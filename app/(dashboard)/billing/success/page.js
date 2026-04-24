@@ -1,139 +1,133 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { billingApi } from '@lib/api';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useBillingStore } from '@/store';
 
-function SuccessContent() {
-  const searchParams = useSearchParams();
-  const reference = searchParams.get('reference');
-  const [status, setStatus] = useState('verifying');
-  const [paymentInfo, setPaymentInfo] = useState(null);
-
-  useEffect(() => {
-    if (reference) {
-      verifyPayment();
-    } else {
-      setStatus('success');
-    }
-  }, [reference]);
-
-  const verifyPayment = async () => {
-    try {
-      const result = await billingApi.verifyPayment(reference);
-      setPaymentInfo(result);
-      setStatus(result.status === 'success' ? 'success' : 'failed');
-    } catch (error) {
-      console.error('Failed to verify payment:', error);
-      setStatus('failed');
-    }
-  };
-
-  if (status === 'verifying') {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <h2 className="text-xl font-semibold text-dark">Verifying your payment...</h2>
-          <p className="text-text mt-2">Please wait while we confirm your subscription.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === 'failed') {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-error" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </div>
-          <h2 className="text-2xl font-semibold text-dark mb-2">Payment Failed</h2>
-          <p className="text-text mb-6">
-            We couldn't process your payment. Please try again or contact support if the issue persists.
-          </p>
-          <div className="flex items-center justify-center gap-4">
-            <Link
-              href="/billing"
-              className="px-6 py-2 bg-primary hover:bg-primary-hover text-white font-medium rounded-lg transition-colors"
-            >
-              Try Again
-            </Link>
-            <Link
-              href="/dashboard"
-              className="px-6 py-2 border border-border rounded-lg hover:bg-theme-light transition-colors"
-            >
-              Go to Dashboard
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-[60vh] flex items-center justify-center">
-      <div className="text-center max-w-md">
-        <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-semibold text-dark mb-2">Payment Successful!</h2>
-        <p className="text-text mb-6">
-          {paymentInfo ? (
-            <>Your plan has been upgraded to <strong className="capitalize">{paymentInfo.tier}</strong>. Enjoy your new features!</>
-          ) : (
-            <>Thank you for your subscription. Your account has been upgraded.</>
-          )}
-        </p>
-
-        {paymentInfo && (
-          <div className="bg-theme-light rounded-lg p-4 mb-6 text-left">
-            <h3 className="font-medium text-dark mb-2">Payment Details</h3>
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span className="text-text">Amount</span>
-                <span className="text-dark">${paymentInfo.amount}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-text">Reference</span>
-                <span className="text-dark font-mono text-xs">{paymentInfo.reference}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center justify-center gap-4">
-          <Link
-            href="/dashboard"
-            className="px-6 py-2 bg-primary hover:bg-primary-hover text-white font-medium rounded-lg transition-colors"
-          >
-            Go to Dashboard
-          </Link>
-          <Link
-            href="/databases/new"
-            className="px-6 py-2 border border-border rounded-lg hover:bg-theme-light transition-colors"
-          >
-            Create Database
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
+const LIME = '#c8ff00';
+const DARK_BG = '#050505';
 
 export default function BillingSuccessPage() {
+  const router = useRouter();
+  const { fetchCurrentPlan } = useBillingStore();
+  const [countdown, setCountdown] = useState(5);
+
+  // Re-fetch the current plan so the store reflects the upgrade
+  // (webhook may have already processed by the time user lands here)
+  useEffect(() => {
+    fetchCurrentPlan().catch(() => {});
+  }, [fetchCurrentPlan]);
+
+  // Auto-redirect after 5 seconds
+  useEffect(() => {
+    if (countdown <= 0) {
+      router.push('/dashboard');
+      return;
+    }
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown, router]);
+
   return (
-    <Suspense fallback={
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+    <div
+      style={{
+        background: DARK_BG,
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: "'IBM Plex Mono', monospace",
+        padding: '24px',
+      }}
+    >
+      <div style={{ textAlign: 'center', maxWidth: 480 }}>
+        {/* Animated checkmark */}
+        <div
+          style={{
+            width: 80,
+            height: 80,
+            borderRadius: '50%',
+            background: `${LIME}15`,
+            border: `2px solid ${LIME}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 32px',
+            animation: 'pop 0.4s cubic-bezier(.16,1,.3,1)',
+          }}
+        >
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={LIME} strokeWidth="2.5">
+            <path d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+
+        <h1
+          style={{
+            fontSize: 32,
+            fontWeight: 700,
+            color: '#fff',
+            marginBottom: 16,
+            letterSpacing: '-0.02em',
+          }}
+        >
+          You're all set!
+        </h1>
+
+        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, lineHeight: 1.8, marginBottom: 12 }}>
+          Your payment was received. Your plan is being activated — this usually takes a few seconds.
+        </p>
+
+        <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: 13, lineHeight: 1.7, marginBottom: 40 }}>
+          You'll receive a confirmation email shortly. Your databases have been upgraded to the new plan limits automatically.
+        </p>
+
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => router.push('/dashboard')}
+            style={{
+              padding: '12px 28px',
+              background: LIME,
+              border: 'none',
+              borderRadius: 10,
+              color: '#080808',
+              fontSize: 13,
+              fontWeight: 700,
+              letterSpacing: '0.5px',
+              cursor: 'pointer',
+              fontFamily: "'IBM Plex Mono', monospace",
+            }}
+          >
+            Go to Dashboard
+          </button>
+          <button
+            onClick={() => router.push('/databases/new')}
+            style={{
+              padding: '12px 28px',
+              background: 'transparent',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 10,
+              color: 'rgba(255,255,255,0.5)',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontFamily: "'IBM Plex Mono', monospace",
+            }}
+          >
+            Create Database
+          </button>
+        </div>
+
+        <p style={{ marginTop: 32, fontSize: 11, color: 'rgba(255,255,255,0.2)', letterSpacing: 1 }}>
+          Redirecting to dashboard in {countdown}s...
+        </p>
       </div>
-    }>
-      <SuccessContent />
-    </Suspense>
+
+      <style>{`
+        @keyframes pop {
+          from { transform: scale(0.6); opacity: 0; }
+          to   { transform: scale(1);   opacity: 1; }
+        }
+      `}</style>
+    </div>
   );
 }

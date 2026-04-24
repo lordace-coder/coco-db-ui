@@ -1,18 +1,15 @@
 import { create } from 'zustand';
 import { billingApi } from '@/lib/api';
 
-const useBillingStore = create((set, get) => ({
+const useBillingStore = create((set) => ({
   // State
   plans: [],
+  currentPlan: null,
   loading: false,
+  checkoutLoading: false,
   error: null,
 
-  // Actions
-  setPlans: (plans) => set({ plans }),
-  setLoading: (loading) => set({ loading }),
-  setError: (error) => set({ error }),
-
-  // Fetch plans
+  // Fetch public plans list
   fetchPlans: async () => {
     set({ loading: true, error: null });
     try {
@@ -26,38 +23,32 @@ const useBillingStore = create((set, get) => ({
     }
   },
 
-  // Upgrade plan
-  upgrade: async (tier, redirectUrl) => {
-    set({ loading: true, error: null });
+  // Fetch user's current subscription from backend
+  fetchCurrentPlan: async () => {
     try {
-      const response = await billingApi.upgrade(tier, redirectUrl);
-      set({ loading: false });
-      return response;
+      const plan = await billingApi.getCurrentPlan();
+      set({ currentPlan: plan });
+      return plan;
     } catch (error) {
-      set({ error: error.message, loading: false });
+      // Non-fatal — user may not be logged in
+      console.warn('Could not fetch current plan:', error.message);
+    }
+  },
+
+  // Get Lemon Squeezy checkout URL and redirect the user
+  checkout: async (tier) => {
+    set({ checkoutLoading: true, error: null });
+    try {
+      const response = await billingApi.getCheckoutUrl(tier);
+      set({ checkoutLoading: false });
+      return response; // { checkout_url, tier }
+    } catch (error) {
+      set({ error: error.message, checkoutLoading: false });
       throw error;
     }
   },
 
-  // Verify payment
-  verifyPayment: async (reference) => {
-    set({ loading: true, error: null });
-    try {
-      const response = await billingApi.verifyPayment(reference);
-      set({ loading: false });
-      return response;
-    } catch (error) {
-      set({ error: error.message, loading: false });
-      throw error;
-    }
-  },
-
-  // Clear all state
-  reset: () => set({
-    plans: [],
-    loading: false,
-    error: null,
-  }),
+  reset: () => set({ plans: [], currentPlan: null, loading: false, checkoutLoading: false, error: null }),
 }));
 
 export default useBillingStore;

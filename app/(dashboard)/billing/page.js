@@ -9,26 +9,34 @@ const DARK_BG = "#050505";
 const BORDER = "rgba(255,255,255,0.06)";
 
 export default function BillingPage() {
-  const { plans, fetchPlans, upgrade, loading } = useBillingStore();
+  const { plans, currentPlan, fetchPlans, fetchCurrentPlan, checkout, loading, checkoutLoading } = useBillingStore();
   const { user, loading: authLoading } = useAuth();
-  const currentTier = user?.user_metadata?.tier || "free";
+
+  // Use backend subscription as source of truth; fall back to user metadata
+  const currentTier = currentPlan?.tier || user?.user_metadata?.tier || "free";
+  const isActive = currentPlan?.is_active ?? true;
+  const expiresAt = currentPlan?.expires_at;
+  const isCancelled = currentPlan?.status === "cancelled";
 
   useEffect(() => {
     if (!authLoading) {
       fetchPlans().catch(console.error);
+      fetchCurrentPlan().catch(console.error);
     }
-  }, [authLoading, fetchPlans]);
+  }, [authLoading, fetchPlans, fetchCurrentPlan]);
 
   const handleUpgrade = async (tier) => {
     try {
-      const response = await upgrade(
-        tier,
-        `${window.location.origin}/billing/success`,
-      );
+      const response = await checkout(tier);
       window.location.href = response.checkout_url;
     } catch (error) {
-      console.error("Failed to start upgrade:", error);
+      console.error("Failed to start checkout:", error);
     }
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return null;
+    return new Date(dateStr).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   };
 
   const getPlanFeatures = (plan) => {
@@ -49,6 +57,8 @@ export default function BillingPage() {
     };
     return features[plan.tier] || features.free;
   };
+
+  const busy = checkoutLoading;
 
   if ((loading || authLoading) && plans.length === 0) {
     return (
@@ -327,34 +337,34 @@ export default function BillingPage() {
                     {currentTier}
                   </span>
                   {currentTier === "free" && (
-                    <span
-                      style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}
-                    >
+                    <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
                       Free forever • No credit card required
                     </span>
                   )}
                   {currentTier === "hobby" && (
-                    <span
-                      style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}
-                    >
-                      Perfect for side projects
+                    <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
+                      {isCancelled && expiresAt
+                        ? `Cancelled — access until ${formatDate(expiresAt)}`
+                        : expiresAt
+                        ? `Renews ${formatDate(expiresAt)}`
+                        : "Perfect for side projects"}
                     </span>
                   )}
                   {currentTier === "pro" && (
-                    <span
-                      style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}
-                    >
-                      Maximum power for production
+                    <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>
+                      {isCancelled && expiresAt
+                        ? `Cancelled — access until ${formatDate(expiresAt)}`
+                        : expiresAt
+                        ? `Renews ${formatDate(expiresAt)}`
+                        : "Maximum power for production"}
                     </span>
                   )}
                 </div>
               </div>
-              {currentTier !== "pro" && (
+              {currentTier !== "pro" && !isCancelled && (
                 <button
-                  onClick={() =>
-                    handleUpgrade(currentTier === "free" ? "hobby" : "pro")
-                  }
-                  disabled={loading}
+                  onClick={() => handleUpgrade(currentTier === "free" ? "hobby" : "pro")}
+                  disabled={busy}
                   style={{
                     padding: "12px 28px",
                     background: LIME,
@@ -364,20 +374,21 @@ export default function BillingPage() {
                     fontSize: 13,
                     fontWeight: 700,
                     letterSpacing: "0.5px",
-                    cursor: loading ? "not-allowed" : "pointer",
+                    cursor: busy ? "not-allowed" : "pointer",
                     transition: "all 0.2s ease",
-                    opacity: loading ? 0.6 : 1,
+                    opacity: busy ? 0.6 : 1,
                     fontFamily: "'IBM Plex Mono', monospace",
                   }}
-                  onMouseEnter={(e) => {
-                    if (!loading) e.target.style.transform = "translateY(-2px)";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!loading) e.target.style.transform = "translateY(0)";
-                  }}
+                  onMouseEnter={(e) => { if (!busy) e.target.style.transform = "translateY(-2px)"; }}
+                  onMouseLeave={(e) => { if (!busy) e.target.style.transform = "translateY(0)"; }}
                 >
-                  {loading ? "PROCESSING..." : "UPGRADE PLAN"}
+                  {busy ? "OPENING CHECKOUT..." : "UPGRADE PLAN"}
                 </button>
+              )}
+              {isCancelled && expiresAt && (
+                <div style={{ fontSize: 12, color: "rgba(255,100,100,0.7)", textAlign: "right" }}>
+                  Cancelled · expires {formatDate(expiresAt)}
+                </div>
               )}
             </div>
           </div>
@@ -682,7 +693,7 @@ export default function BillingPage() {
                 {!isCurrent && plan.tier !== "free" && (
                   <button
                     onClick={() => handleUpgrade(plan.tier)}
-                    disabled={loading}
+                    disabled={busy}
                     style={{
                       width: "100%",
                       padding: "12px",
@@ -695,22 +706,15 @@ export default function BillingPage() {
                       fontSize: 13,
                       fontWeight: 700,
                       letterSpacing: "0.5px",
-                      cursor: loading ? "not-allowed" : "pointer",
+                      cursor: busy ? "not-allowed" : "pointer",
                       transition: "all 0.2s ease",
-                      opacity: loading ? 0.6 : 1,
+                      opacity: busy ? 0.6 : 1,
                       fontFamily: "'IBM Plex Mono', monospace",
                     }}
-                    onMouseEnter={(e) => {
-                      if (!loading)
-                        e.target.style.transform = "translateY(-2px)";
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!loading) e.target.style.transform = "translateY(0)";
-                    }}
+                    onMouseEnter={(e) => { if (!busy) e.target.style.transform = "translateY(-2px)"; }}
+                    onMouseLeave={(e) => { if (!busy) e.target.style.transform = "translateY(0)"; }}
                   >
-                    {loading
-                      ? "PROCESSING..."
-                      : `UPGRADE TO ${plan.tier.toUpperCase()}`}
+                    {busy ? "OPENING CHECKOUT..." : `UPGRADE TO ${plan.tier.toUpperCase()}`}
                   </button>
                 )}
 
