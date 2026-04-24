@@ -10,26 +10,11 @@ const S = "'Instrument Serif',Georgia,serif";
 ═══════════════════════════════════════════════ */
 function Logo({ size = 28 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <defs>
-        <linearGradient id="lg1" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#00ffaa" /><stop offset="100%" stopColor="#00ccff" />
-        </linearGradient>
-        <linearGradient id="lg2" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#00ffaa" stopOpacity="0.15" />
-          <stop offset="100%" stopColor="#00ccff" stopOpacity="0.05" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#lg2)" />
-      <rect width="32" height="32" rx="9" stroke="url(#lg1)" strokeWidth="1" strokeOpacity="0.3" />
-      <path d="M22 10.5C19.8 8.9 17 8 14 8C9.6 8 6 11.6 6 16C6 20.4 9.6 24 14 24C17 24 19.8 23.1 22 21.5"
-        stroke="url(#lg1)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-      <line x1="10" y1="13.5" x2="19" y2="13.5" stroke="url(#lg1)" strokeWidth="1.4" strokeLinecap="round" strokeOpacity="0.6" />
-      <line x1="10" y1="16" x2="21" y2="16" stroke="url(#lg1)" strokeWidth="1.4" strokeLinecap="round" />
-      <line x1="10" y1="18.5" x2="19" y2="18.5" stroke="url(#lg1)" strokeWidth="1.4" strokeLinecap="round" strokeOpacity="0.6" />
-      <circle cx="25" cy="9" r="2.5" fill="#00ffaa" opacity="0.9" />
-      <circle cx="25" cy="9" r="1.2" fill="#000" opacity="0.6" />
-    </svg>
+    <img
+      src="/logo.png"
+      alt="CocoDB"
+      style={{ height: size, width: "auto", display: "block" }}
+    />
   );
 }
 
@@ -441,7 +426,6 @@ export default function ContactPage() {
       <nav style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 100, padding: "0 24px", height: 60, display: "flex", alignItems: "center", justifyContent: "space-between", background: scroll > 60 ? "rgba(0,0,0,.55)" : "transparent", backdropFilter: scroll > 60 ? "blur(24px) saturate(140%)" : "none", borderBottom: scroll > 60 ? "1px solid rgba(255,255,255,.04)" : "none", transition: "all .4s" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }} data-cursor="home">
           <Logo size={28} />
-          <span style={{ fontSize: 15, fontWeight: 700, fontFamily: F, letterSpacing: 2 }}>COCODB</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 28 }} className="ct-nav-links">
           {["Features","Pricing","Docs"].map(t => (
@@ -626,7 +610,6 @@ export default function ContactPage() {
           <div style={{ maxWidth: 240 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
               <Logo size={22} />
-              <span style={{ fontSize: 13, fontWeight: 700, fontFamily: F, letterSpacing: 2 }}>COCODB</span>
             </div>
             <p style={{ fontSize: 12, color: "rgba(255,255,255,.18)", fontFamily: F, lineHeight: 1.7 }}>Serverless Postgres hosting for engineers who ship fast.</p>
           </div>

@@ -11,79 +11,11 @@ const S = "'Instrument Serif',Georgia,serif";
 ══════════════════════════════════════════ */
 function Logo({ size = 26 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <defs>
-        <linearGradient
-          id="nfG1"
-          x1="0"
-          y1="0"
-          x2="32"
-          y2="32"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#00ffaa" />
-          <stop offset="100%" stopColor="#00ccff" />
-        </linearGradient>
-        <linearGradient
-          id="nfG2"
-          x1="0"
-          y1="0"
-          x2="32"
-          y2="32"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#00ffaa" stopOpacity=".15" />
-          <stop offset="100%" stopColor="#00ccff" stopOpacity=".05" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#nfG2)" />
-      <rect
-        width="32"
-        height="32"
-        rx="9"
-        stroke="url(#nfG1)"
-        strokeWidth="1"
-        strokeOpacity=".3"
-      />
-      <path
-        d="M22 10.5C19.8 8.9 17 8 14 8C9.6 8 6 11.6 6 16C6 20.4 9.6 24 14 24C17 24 19.8 23.1 22 21.5"
-        stroke="url(#nfG1)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <line
-        x1="10"
-        y1="13.5"
-        x2="19"
-        y2="13.5"
-        stroke="url(#nfG1)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeOpacity=".6"
-      />
-      <line
-        x1="10"
-        y1="16"
-        x2="21"
-        y2="16"
-        stroke="url(#nfG1)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-      <line
-        x1="10"
-        y1="18.5"
-        x2="19"
-        y2="18.5"
-        stroke="url(#nfG1)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeOpacity=".6"
-      />
-      <circle cx="25" cy="9" r="2.5" fill="#00ffaa" opacity=".9" />
-      <circle cx="25" cy="9" r="1.2" fill="#000" opacity=".6" />
-    </svg>
+    <img
+      src="/logo.png"
+      alt="CocoDB"
+      style={{ height: size, width: "auto", display: "block" }}
+    />
   );
 }
 
@@ -709,17 +641,6 @@ export default function NotFound() {
             }}
           >
             <Logo size={24} />
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 700,
-                fontFamily: F,
-                letterSpacing: 2.5,
-                color: "#fff",
-              }}
-            >
-              COCODB
-            </span>
           </Link>
           <div
             style={{

@@ -526,54 +526,11 @@ export default function PricingPage() {
               textDecoration: "none",
             }}
           >
-            <div
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 6,
-                background: LIME,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M12 5C10.8 4.2 9.2 3.6 7.2 3.6C4.4 3.6 2 6 2 8.8C2 11.6 4.4 14 7.2 14C9.2 14 10.8 13.4 12 12.6"
-                  stroke="#080808"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="5"
-                  y1="7"
-                  x2="10"
-                  y2="7"
-                  stroke="#080808"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="5"
-                  y1="9"
-                  x2="11"
-                  y2="9"
-                  stroke="#080808"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: 2.5,
-                color: "#fff",
-              }}
-            >
-              COCODB
-            </span>
+            <img
+              src="/logo.png"
+              alt="CocoDB"
+              style={{ height: 26, width: "auto", display: "block" }}
+            />
           </Link>
 
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -1161,54 +1118,16 @@ export default function PricingPage() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div
+            <img
+              src="/logo.png"
+              alt="CocoDB"
               style={{
-                width: 20,
-                height: 20,
-                borderRadius: 5,
-                background: LIME,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                height: 22,
+                width: "auto",
+                display: "block",
+                opacity: 0.55,
               }}
-            >
-              <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M12 5C10.8 4.2 9.2 3.6 7.2 3.6C4.4 3.6 2 6 2 8.8C2 11.6 4.4 14 7.2 14C9.2 14 10.8 13.4 12 12.6"
-                  stroke="#080808"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="5"
-                  y1="7"
-                  x2="10"
-                  y2="7"
-                  stroke="#080808"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="5"
-                  y1="9"
-                  x2="11"
-                  y2="9"
-                  stroke="#080808"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: 2.5,
-                color: "rgba(255,255,255,.3)",
-              }}
-            >
-              COCODB
-            </span>
+            />
           </div>
           <span
             style={{

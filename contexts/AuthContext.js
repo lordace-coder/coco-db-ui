@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
 
   const signOut = async () => {
     try {
-      await db.auth.logout();
+       db.auth.logout();
     } catch {
       setUser(null);
       router.replace("/login");

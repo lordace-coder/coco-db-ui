@@ -9,8 +9,6 @@ import { useSidebar } from "@/app/(dashboard)/layout";
 /* ── DESIGN TOKENS ── */
 const LIME = "#C8FF00";
 const TEAL = "#00FFD1";
-const ORANGE = "#F97316";
-const VIOLET = "#A78BFA";
 const F = "'IBM Plex Mono', monospace";
 const S = "'Instrument Serif', Georgia, serif";
 
@@ -183,38 +181,11 @@ function NavIcon({ name, size = 15, color = "currentColor" }) {
   return map[name] || null;
 }
 
-/* ── STORAGE BAR ── */
-function StorageBar({ pct }) {
-  const color = pct > 80 ? ORANGE : pct > 55 ? TEAL : LIME;
-  return (
-    <div
-      style={{
-        height: 3,
-        background: "rgba(255,255,255,.06)",
-        borderRadius: 2,
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          width: `${Math.min(pct, 100)}%`,
-          height: "100%",
-          background: color,
-          borderRadius: 2,
-          transition: "width 1.2s cubic-bezier(.16,1,.3,1)",
-          boxShadow: `0 0 5px ${color}55`,
-        }}
-      />
-    </div>
-  );
-}
-
 /* ── PLAN CONFIG ── */
 const PLAN_CONFIG = {
-  free: { label: "Free", color: "rgba(255,255,255,.3)", storagePct: 0 },
-  hobby: { label: "Hobby", color: LIME, storagePct: 84 },
-  pro: { label: "Pro", color: TEAL, storagePct: 22 },
-  scale: { label: "Scale", color: VIOLET, storagePct: 7 },
+  free: { label: "Free", color: "rgba(255,255,255,.5)" },
+  hobby: { label: "Hobby", color: LIME },
+  pro: { label: "Pro", color: TEAL },
 };
 
 /* ══════════════════════════════════════════════
@@ -233,8 +204,9 @@ export default function Sidebar() {
   const isActive = (href, exact) =>
     exact ? pathname === href : pathname.startsWith(href);
 
-  const userTier = (user?.user_metadata?.tier || "hobby").toLowerCase();
-  const plan = PLAN_CONFIG[userTier] || PLAN_CONFIG.hobby;
+  const userTier = (user?.user_metadata?.tier || "free").toLowerCase();
+  const plan = PLAN_CONFIG[userTier] || PLAN_CONFIG.free;
+  const isPaid = userTier === "pro";
   const displayName =
     user?.user_metadata?.display_name || user?.email?.split("@")[0] || "User";
   const avatarLetter = displayName[0]?.toUpperCase() || "U";
@@ -325,31 +297,11 @@ export default function Sidebar() {
               textDecoration: "none",
             }}
           >
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                background: LIME,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-                boxShadow: `0 0 16px ${LIME}30`,
-              }}
-            >
-              <NavIcon name="logo" size={15} />
-            </div>
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 700,
-                letterSpacing: 2.5,
-                color: "#fff",
-              }}
-            >
-              COCODB
-            </span>
+            <img
+              src="/logo.png"
+              alt="CocoDB"
+              style={{ height: 28, width: "auto", display: "block" }}
+            />
           </Link>
 
           {isMobile && (
@@ -497,67 +449,34 @@ export default function Sidebar() {
             <div
               style={{
                 display: "flex",
-                justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: 10,
+                gap: 6,
+                marginBottom: isPaid ? 0 : 10,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <div
-                  style={{
-                    width: 5,
-                    height: 5,
-                    borderRadius: "50%",
-                    background: plan.color,
-                    boxShadow: `0 0 6px ${plan.color}`,
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 9,
-                    letterSpacing: 2,
-                    color: plan.color,
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  {plan.label} Plan
-                </span>
-              </div>
+              <div
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: "50%",
+                  background: plan.color,
+                  boxShadow: `0 0 6px ${plan.color}`,
+                }}
+              />
               <span
                 style={{
                   fontSize: 9,
-                  color: "rgba(255,255,255,.2)",
-                  letterSpacing: 0.5,
+                  letterSpacing: 2,
+                  color: plan.color,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
                 }}
               >
-                {plan.storagePct}% used
+                {plan.label} Plan
               </span>
             </div>
 
-            <StorageBar pct={plan.storagePct} />
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                marginTop: 6,
-                marginBottom:
-                  userTier !== "pro" && userTier !== "scale" ? 10 : 0,
-              }}
-            >
-              <span style={{ fontSize: 9, color: "rgba(255,255,255,.18)" }}>
-                {userTier === "hobby"
-                  ? "4.2 GB / 5 GB"
-                  : userTier === "pro"
-                    ? "11 GB / 50 GB"
-                    : userTier === "scale"
-                      ? "35 GB / 500 GB"
-                      : "0 GB / 1 GB"}
-              </span>
-            </div>
-
-            {userTier !== "pro" && userTier !== "scale" && (
+            {!isPaid && (
               <Link
                 href="/billing"
                 style={{
