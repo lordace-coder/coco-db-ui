@@ -357,7 +357,7 @@ export default function DashboardPage() {
     loading: actLoading,
   } = useActivityStore();
 
-  const { loading: authLoading } = useAuth();
+  const { loading: authLoading, user } = useAuth();
 
   const [mounted, setMounted] = useState(false);
   const [hoverDb, setHoverDb] = useState(null);
@@ -389,6 +389,15 @@ export default function DashboardPage() {
     month: "short",
     day: "numeric",
   });
+
+  /* Time-aware greeting */
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+  /* User display name */
+  const displayName =
+    user?.user_metadata?.display_name || user?.email?.split("@")[0] || null;
 
   /* Stat card config — only real data touched */
   const STATS = [
@@ -617,7 +626,7 @@ export default function DashboardPage() {
                     color: "#fff",
                   }}
                 >
-                  Good morning.{" "}
+                  {greeting}{displayName ? `, ${displayName}` : ""}.{" "}
                   <span
                     style={{
                       fontStyle: "italic",

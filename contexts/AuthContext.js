@@ -10,25 +10,22 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Add at the top of the file: `import { useRouter } from 'next/navigation'`
   const router = useRouter();
-  let subscription = null;
-  useEffect(() => {
-    // Get initial session
 
+  useEffect(() => {
     initAuth();
 
-    // Listen for auth state changes
     db.auth.onAuthEvent({
-      onLogin: (user, _) => {
-        setUser(user);
+      onLogin: (u) => {
+        setUser(u);
         router.push("/dashboard");
       },
-      onRegister: (user, _) => {
-        setUser(user);
+      onRegister: (u) => {
+        setUser(u);
         router.push("/dashboard");
       },
       onLogout: () => {
+        setUser(null);
         router.replace("/login");
       },
     });
@@ -41,20 +38,25 @@ export function AuthProvider({ children }) {
   const initAuth = async () => {
     try {
       await db.auth.initAuth();
-
-      if (!db.auth.user) {
+      const currentUser = db.auth.user;
+      if (!currentUser) {
         db.auth.logout();
-        setLoading(false);
       }
-
-      setUser(db.auth.user);
+      setUser(currentUser || null);
+    } catch {
+      if (!db.auth.user) db.auth.logout();
+      setUser(db.auth.user || null);
+    } finally {
       setLoading(false);
-      
-    } catch (error) {
-      if (!db.auth.user) {
-        db.auth.logout();
-        setLoading(false);
-      }
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await db.auth.logout();
+    } catch {
+      setUser(null);
+      router.replace("/login");
     }
   };
 
@@ -62,6 +64,8 @@ export function AuthProvider({ children }) {
     user,
     loading,
     setUser,
+    signOut,
+    isAuthenticated: !loading && user !== null && (db.auth.isAuthenticated?.() ?? false),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

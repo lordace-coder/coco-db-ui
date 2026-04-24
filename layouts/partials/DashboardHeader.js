@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotificationStore } from '@/store';
 import { useSidebar } from '@/app/(dashboard)/layout';
@@ -41,7 +40,6 @@ export default function DashboardHeader() {
   const notifRef = useRef(null);
 
   const { user, signOut, loading: authLoading } = useAuth();
-  const router = useRouter();
   const { setSidebarOpen } = useSidebar() || {};
   const {
     unreadNotifications,
@@ -78,7 +76,6 @@ export default function DashboardHeader() {
   const handleSignOut = async () => {
     setShowUserMenu(false);
     await signOut();
-    router.push('/login');
   };
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
