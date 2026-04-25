@@ -198,6 +198,7 @@ export default function DatabaseDetailPage() {
   const [activeTab,             setActiveTab]             = useState('overview');
   const [mounted,               setMounted]               = useState(false);
   const [resuming,              setResuming]              = useState(false);
+  const [activeFramework,       setActiveFramework]       = useState('drizzle');
 
   useEffect(() => {
     if (!authLoading && id) loadData();
@@ -905,6 +906,70 @@ export default function DatabaseDetailPage() {
                         )}
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {/* Framework Snippets */}
+                {connectionInfo?.frameworks && (
+                  <div style={{ marginTop: 28 }}>
+                    <div style={{
+                      fontSize: 8.5, letterSpacing: 2.2, color: 'rgba(255,255,255,.2)',
+                      textTransform: 'uppercase', fontWeight: 600, marginBottom: 12,
+                    }}>
+                      Connect with your framework
+                    </div>
+
+                    {/* Tab pills */}
+                    <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
+                      {Object.keys(connectionInfo.frameworks).map(fw => (
+                        <button
+                          key={fw}
+                          onClick={() => setActiveFramework(fw)}
+                          style={{
+                            padding: '5px 14px',
+                            borderRadius: 100,
+                            border: activeFramework === fw
+                              ? `1px solid ${LIME}` : '1px solid rgba(255,255,255,.1)',
+                            background: activeFramework === fw
+                              ? `${LIME}18` : 'transparent',
+                            color: activeFramework === fw
+                              ? LIME : 'rgba(255,255,255,.35)',
+                            fontSize: 10, fontWeight: 700,
+                            letterSpacing: 1, fontFamily: F,
+                            cursor: 'pointer', transition: 'all .15s',
+                            textTransform: 'capitalize',
+                          }}
+                        >
+                          {fw === 'drizzle' ? 'Drizzle ORM'
+                            : fw === 'prisma' ? 'Prisma'
+                            : fw === 'sqlalchemy' ? 'SQLAlchemy'
+                            : fw}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Snippet box */}
+                    {connectionInfo.frameworks[activeFramework] && (
+                      <div style={{ position: 'relative' }}>
+                        <pre style={{
+                          margin: 0,
+                          padding: '16px 18px',
+                          background: 'rgba(0,0,0,.55)',
+                          border: '1px solid rgba(255,255,255,.07)',
+                          borderRadius: 10,
+                          fontFamily: F, fontSize: 11,
+                          color: 'rgba(200,255,180,.75)',
+                          letterSpacing: .3, lineHeight: 1.8,
+                          overflowX: 'auto', whiteSpace: 'pre-wrap',
+                          wordBreak: 'break-all',
+                        }}>
+                          {connectionInfo.frameworks[activeFramework].snippet}
+                        </pre>
+                        <div style={{ position: 'absolute', top: 10, right: 10 }}>
+                          <CopyBtn text={connectionInfo.frameworks[activeFramework].snippet} label="COPY" />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
