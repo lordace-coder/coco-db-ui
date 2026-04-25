@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useBillingStore } from "@/store";
 import { useAuth } from "@/contexts/AuthContext";
+import { subscriptionApi, voucherApi } from "@/lib/api";
 
 const LIME = "#c8ff00";
 const DARK_BG = "#050505";
@@ -25,12 +26,63 @@ export default function BillingPage() {
     }
   }, [authLoading, fetchPlans, fetchCurrentPlan]);
 
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelMsg, setCancelMsg] = useState(null);
+  const [voucherCode, setVoucherCode] = useState("");
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  const [voucherMsg, setVoucherMsg] = useState(null);
+
   const handleUpgrade = async (tier) => {
     try {
       const response = await checkout(tier);
       window.location.href = response.checkout_url;
     } catch (error) {
       console.error("Failed to start checkout:", error);
+    }
+  };
+
+  const handleCancelRenewal = async () => {
+    setCancelLoading(true);
+    setCancelMsg(null);
+    try {
+      const res = await subscriptionApi.cancelRenewal();
+      setCancelMsg({ type: "success", text: res.message });
+      fetchCurrentPlan().catch(() => {});
+    } catch (e) {
+      setCancelMsg({ type: "error", text: e.message || "Failed to cancel renewal" });
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
+  const handleResumeRenewal = async () => {
+    setCancelLoading(true);
+    setCancelMsg(null);
+    try {
+      const res = await subscriptionApi.resumeRenewal();
+      setCancelMsg({ type: "success", text: res.message });
+      fetchCurrentPlan().catch(() => {});
+    } catch (e) {
+      setCancelMsg({ type: "error", text: e.message || "Failed to resume renewal" });
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
+  const handleRedeemVoucher = async (e) => {
+    e.preventDefault();
+    if (!voucherCode.trim()) return;
+    setVoucherLoading(true);
+    setVoucherMsg(null);
+    try {
+      const res = await voucherApi.redeem(voucherCode.trim());
+      setVoucherMsg({ type: "success", text: res.message });
+      setVoucherCode("");
+      fetchCurrentPlan().catch(() => {});
+    } catch (e) {
+      setVoucherMsg({ type: "error", text: e.message || "Invalid voucher code" });
+    } finally {
+      setVoucherLoading(false);
     }
   };
 
@@ -391,6 +443,122 @@ export default function BillingPage() {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Cancel / Resume Renewal */}
+          {currentTier !== "free" && (
+            <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+              {!isCancelled ? (
+                <button
+                  onClick={handleCancelRenewal}
+                  disabled={cancelLoading}
+                  style={{
+                    padding: "10px 20px",
+                    background: "transparent",
+                    border: "1px solid rgba(255,80,80,0.4)",
+                    borderRadius: 10,
+                    color: "rgba(255,100,100,0.8)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: cancelLoading ? "not-allowed" : "pointer",
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    opacity: cancelLoading ? 0.6 : 1,
+                    alignSelf: "flex-start",
+                  }}
+                >
+                  {cancelLoading ? "CANCELLING..." : "CANCEL RENEWAL"}
+                </button>
+              ) : (
+                <button
+                  onClick={handleResumeRenewal}
+                  disabled={cancelLoading}
+                  style={{
+                    padding: "10px 20px",
+                    background: "transparent",
+                    border: `1px solid ${LIME}44`,
+                    borderRadius: 10,
+                    color: LIME,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: cancelLoading ? "not-allowed" : "pointer",
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    opacity: cancelLoading ? 0.6 : 1,
+                    alignSelf: "flex-start",
+                  }}
+                >
+                  {cancelLoading ? "RESUMING..." : "RESUME RENEWAL"}
+                </button>
+              )}
+              {cancelMsg && (
+                <div style={{
+                  fontSize: 12,
+                  color: cancelMsg.type === "success" ? LIME : "rgba(255,100,100,0.8)",
+                  padding: "6px 12px",
+                  borderRadius: 8,
+                  background: cancelMsg.type === "success" ? `${LIME}10` : "rgba(255,80,80,0.08)",
+                }}>
+                  {cancelMsg.text}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Voucher Code */}
+          <div style={{ marginTop: 24 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "1px", color: "rgba(255,255,255,0.35)", marginBottom: 10 }}>
+              REDEEM VOUCHER CODE
+            </div>
+            <form onSubmit={handleRedeemVoucher} style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
+              <input
+                type="text"
+                value={voucherCode}
+                onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
+                placeholder="XXXX-XXXX-XXXX"
+                style={{
+                  flex: 1,
+                  padding: "10px 14px",
+                  background: "rgba(255,255,255,0.04)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: 10,
+                  color: "#fff",
+                  fontSize: 13,
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  letterSpacing: "1px",
+                  outline: "none",
+                }}
+              />
+              <button
+                type="submit"
+                disabled={voucherLoading || !voucherCode.trim()}
+                style={{
+                  padding: "10px 20px",
+                  background: LIME,
+                  border: "none",
+                  borderRadius: 10,
+                  color: "#080808",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: (voucherLoading || !voucherCode.trim()) ? "not-allowed" : "pointer",
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  opacity: (voucherLoading || !voucherCode.trim()) ? 0.5 : 1,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {voucherLoading ? "APPLYING..." : "APPLY"}
+              </button>
+            </form>
+            {voucherMsg && (
+              <div style={{
+                marginTop: 8,
+                fontSize: 12,
+                color: voucherMsg.type === "success" ? LIME : "rgba(255,100,100,0.8)",
+                padding: "6px 12px",
+                borderRadius: 8,
+                background: voucherMsg.type === "success" ? `${LIME}10` : "rgba(255,80,80,0.08)",
+              }}>
+                {voucherMsg.text}
+              </div>
+            )}
           </div>
         </div>
 
