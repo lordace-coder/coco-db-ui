@@ -854,6 +854,28 @@ export default function BillingPage() {
                         </>
                       )}
                     </li>
+
+                    {/* Redis row */}
+                    <li
+                      className="feature-item"
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={planStyle.color} strokeWidth="2">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span style={{ color: "rgba(255,255,255,0.8)", fontSize: 13 }}>
+                        {plan.limits?.redis_instances ?? 1} Redis instance{(plan.limits?.redis_instances ?? 1) > 1 ? "s" : ""}{" "}
+                        · {
+                          plan.limits?.redis_memory_mb == null ? "∞"
+                          : plan.limits.redis_memory_mb >= 1024
+                            ? `${plan.limits.redis_memory_mb / 1024} GB`
+                            : `${plan.limits.redis_memory_mb} MB`
+                        } memory
+                        {plan.limits?.redis_persistence
+                          ? ` · ${plan.tier === "pro" ? "RDB+AOF" : "RDB"} persistence`
+                          : " · in-memory only"}
+                      </span>
+                    </li>
                   </ul>
                 </div>
 
