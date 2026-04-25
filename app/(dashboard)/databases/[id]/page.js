@@ -921,7 +921,7 @@ export default function DatabaseDetailPage() {
 
                     {/* Tab pills */}
                     <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-                      {Object.keys(connectionInfo.frameworks).map(fw => (
+                      {Object.entries(connectionInfo.frameworks).map(([fw, meta]) => (
                         <button
                           key={fw}
                           onClick={() => setActiveFramework(fw)}
@@ -937,13 +937,9 @@ export default function DatabaseDetailPage() {
                             fontSize: 10, fontWeight: 700,
                             letterSpacing: 1, fontFamily: F,
                             cursor: 'pointer', transition: 'all .15s',
-                            textTransform: 'capitalize',
                           }}
                         >
-                          {fw === 'drizzle' ? 'Drizzle ORM'
-                            : fw === 'prisma' ? 'Prisma'
-                            : fw === 'sqlalchemy' ? 'SQLAlchemy'
-                            : fw}
+                          {meta.label || fw}
                         </button>
                       ))}
                     </div>

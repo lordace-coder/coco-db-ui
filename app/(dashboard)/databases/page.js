@@ -457,6 +457,7 @@ function ListRow({ db, i, mounted }) {
       style={{ textDecoration: "none", display: "block" }}
     >
       <div
+        className="list-row-inner"
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
         style={{
@@ -473,7 +474,7 @@ function ListRow({ db, i, mounted }) {
         }}
       >
         {/* Name */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <div
             style={{
               width: 30,
@@ -504,7 +505,7 @@ function ListRow({ db, i, mounted }) {
               <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
             </svg>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div
               style={{
                 fontSize: 12,
@@ -513,6 +514,9 @@ function ListRow({ db, i, mounted }) {
                 color: hover ? "#fff" : "rgba(255,255,255,.7)",
                 letterSpacing: 0.2,
                 transition: "color .2s",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
               }}
             >
               {db.db_name}
@@ -531,12 +535,12 @@ function ListRow({ db, i, mounted }) {
         </div>
 
         {/* Status */}
-        <div>
+        <div className="list-col-hide-sm">
           <StatusPill status={db.status} />
         </div>
 
         {/* Storage */}
-        <div style={{ paddingRight: 16 }}>
+        <div className="list-col-hide" style={{ paddingRight: 16 }}>
           <div
             style={{
               display: "flex",
@@ -568,7 +572,7 @@ function ListRow({ db, i, mounted }) {
         </div>
 
         {/* Connections */}
-        <div style={{ paddingRight: 16 }}>
+        <div className="list-col-hide" style={{ paddingRight: 16 }}>
           <div
             style={{
               display: "flex",
@@ -601,6 +605,7 @@ function ListRow({ db, i, mounted }) {
 
         {/* Created */}
         <div
+          className="list-col-hide"
           style={{ fontSize: 10, color: "rgba(255,255,255,.2)", fontFamily: F }}
         >
           {new Date(db.created_at).toLocaleDateString("en-US", {
@@ -762,11 +767,15 @@ export default function DatabasesPage() {
 
         @media(max-width:860px) {
           .db-grid { grid-template-columns:1fr 1fr !important; }
-          .list-cols { grid-template-columns:2fr 110px 44px !important; }
+          .list-header { grid-template-columns:1fr 100px 36px !important; }
+          .list-row-inner { grid-template-columns:1fr 100px 36px !important; }
           .list-col-hide { display:none !important; }
         }
         @media(max-width:540px) {
           .db-grid { grid-template-columns:1fr !important; }
+          .list-header { grid-template-columns:1fr 36px !important; }
+          .list-row-inner { grid-template-columns:1fr 36px !important; }
+          .list-col-hide-sm { display:none !important; }
         }
       `}</style>
 
@@ -1347,6 +1356,7 @@ export default function DatabasesPage() {
 
               {/* Column headers */}
               <div
+                className="list-header"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "2fr 120px 160px 160px 110px 44px",
@@ -1356,15 +1366,16 @@ export default function DatabasesPage() {
                 }}
               >
                 {[
-                  "Name",
-                  "Status",
-                  "Storage",
-                  "Connections",
-                  "Created",
-                  "",
-                ].map((h, i) => (
+                  { label: "Name", hide: "" },
+                  { label: "Status", hide: "list-col-hide-sm" },
+                  { label: "Storage", hide: "list-col-hide" },
+                  { label: "Connections", hide: "list-col-hide" },
+                  { label: "Created", hide: "list-col-hide" },
+                  { label: "", hide: "" },
+                ].map(({ label, hide }, i) => (
                   <span
                     key={i}
+                    className={hide}
                     style={{
                       fontSize: 7.5,
                       letterSpacing: 2.2,
@@ -1375,7 +1386,7 @@ export default function DatabasesPage() {
                       textAlign: i === 5 ? "right" : "left",
                     }}
                   >
-                    {h}
+                    {label}
                   </span>
                 ))}
               </div>

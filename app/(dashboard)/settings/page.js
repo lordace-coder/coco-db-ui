@@ -143,9 +143,14 @@ export default function SettingsPage() {
           box-shadow: 0 0 0 3px ${LIME}20;
           outline: none;
         }
+        @media(max-width:540px) {
+          .settings-wrap { padding: 20px 16px !important; }
+          .settings-twofa { flex-direction: column !important; align-items: flex-start !important; gap: 12px !important; }
+        }
       `}</style>
 
       <div
+        className="settings-wrap"
         style={{
           position: "relative",
           zIndex: 1,
@@ -551,6 +556,7 @@ function SecuritySection({ enable2FA, LIME, BORDER }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {/* 2FA Card */}
         <div
+          className="settings-twofa"
           style={{
             display: "flex",
             alignItems: "center",

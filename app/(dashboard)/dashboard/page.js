@@ -542,15 +542,19 @@ export default function DashboardPage() {
         @media(max-width:900px) {
           .main-grid { grid-template-columns:1fr !important; }
           .stat-grid { grid-template-columns:1fr 1fr !important; }
+          .db-table-cols { grid-template-columns:1fr 80px 80px !important; }
+          .db-table-col-hide { display:none !important; }
         }
         @media(max-width:500px) {
           .stat-grid { grid-template-columns:1fr !important; }
+          .dash-pad { padding:16px 16px 60px !important; }
         }
       `}</style>
 
       <div style={{ fontFamily: F, color: "#fff", minHeight: "100vh" }}>
         {/* ── MAIN CONTENT ── */}
         <div
+          className="dash-pad"
           style={{ padding: "32px 32px 60px", width: "100%", maxWidth: "100%" }}
         >
           {/* ── PAGE HEADER ── */}
@@ -853,6 +857,7 @@ export default function DashboardPage() {
 
               {/* Column headers */}
               <div
+                className="db-table-cols"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "1fr 90px 120px 88px",
@@ -860,9 +865,15 @@ export default function DashboardPage() {
                   borderBottom: "1px solid rgba(255,255,255,.038)",
                 }}
               >
-                {["Name", "Status", "Storage", "Region"].map((h) => (
+                {[
+                  { label: "Name", hide: "" },
+                  { label: "Status", hide: "" },
+                  { label: "Storage", hide: "" },
+                  { label: "Region", hide: "db-table-col-hide" },
+                ].map(({ label, hide }) => (
                   <span
-                    key={h}
+                    key={label}
+                    className={hide}
                     style={{
                       fontSize: 7.5,
                       letterSpacing: 2,
@@ -871,7 +882,7 @@ export default function DashboardPage() {
                       fontWeight: 700,
                     }}
                   >
-                    {h}
+                    {label}
                   </span>
                 ))}
               </div>
@@ -983,7 +994,7 @@ export default function DashboardPage() {
                     style={{ textDecoration: "none", display: "block" }}
                   >
                     <div
-                      className="db-row"
+                      className="db-row db-table-cols"
                       onMouseEnter={() => setHoverDb(db.id)}
                       onMouseLeave={() => setHoverDb(null)}
                       style={{
@@ -1102,6 +1113,7 @@ export default function DashboardPage() {
 
                       {/* Region + chevron */}
                       <div
+                        className="db-table-col-hide"
                         style={{
                           display: "flex",
                           alignItems: "center",

@@ -167,32 +167,109 @@ function ExtCard({ ext, onEnable, onDisable, loading }) {
   );
 }
 
-function LockedCard({ name }) {
+const TIER_COLOR = { free: 'rgba(255,255,255,.3)', hobby: LIME, pro: VIOLET };
+const TIER_LABEL = { free: 'Free', hobby: 'Hobby', pro: 'Pro' };
+
+function LockedCard({ ext }) {
+  const [hover, setHover] = useState(false);
+  const cc = catColor(ext.category);
+  const tierColor = TIER_COLOR[ext.required_tier] || ORANGE;
+  const tierLabel = TIER_LABEL[ext.required_tier] || ext.required_tier;
+
   return (
-    <div style={{
-      background: 'rgba(255,255,255,.015)',
-      border: '1px solid rgba(255,255,255,.05)',
-      borderRadius: 12, padding: '14px 18px',
-      display: 'flex', alignItems: 'center', gap: 12, opacity: .5,
-    }}>
+    <div
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        background: hover ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.015)',
+        border: `1px solid ${hover ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.05)'}`,
+        borderRadius: 12, padding: '16px 18px',
+        transition: 'all .2s', position: 'relative', overflow: 'hidden',
+        display: 'flex', alignItems: 'flex-start', gap: 14,
+      }}
+    >
+      {/* Subtle lock overlay tint */}
+      <div style={{
+        position: 'absolute', inset: 0,
+        background: 'rgba(0,0,0,.18)',
+        pointerEvents: 'none',
+      }} />
+
+      {/* Category dot — dimmed */}
       <div style={{
         width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-        background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)',
+        background: `${cc}08`, border: `1px solid ${cc}18`,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
+        marginTop: 1, position: 'relative',
       }}>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-          stroke="rgba(255,255,255,.25)" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0110 0v4"/>
-        </svg>
+        <div style={{ width: 8, height: 8, borderRadius: '50%', background: `${cc}55` }} />
       </div>
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,.3)', fontFamily: F }}>
-          {name}
+
+      {/* Info */}
+      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,.4)', fontFamily: F, letterSpacing: .2 }}>
+            {ext.name}
+          </span>
+          {ext.server_version && (
+            <span style={{
+              fontSize: 8, color: 'rgba(255,255,255,.15)', fontFamily: F,
+              background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.06)',
+              borderRadius: 4, padding: '1px 6px', letterSpacing: .8,
+            }}>
+              v{ext.server_version}
+            </span>
+          )}
+          <span style={{
+            fontSize: 7.5, color: `${cc}77`, fontFamily: F, fontWeight: 700,
+            background: `${cc}0A`, border: `1px solid ${cc}16`,
+            borderRadius: 4, padding: '1px 6px', letterSpacing: 1, textTransform: 'uppercase',
+          }}>
+            {ext.category || 'general'}
+          </span>
+          {/* Required plan badge */}
+          <span style={{
+            fontSize: 7.5, color: tierColor, fontFamily: F, fontWeight: 700,
+            background: `${tierColor}18`, border: `1px solid ${tierColor}35`,
+            borderRadius: 4, padding: '1px 8px', letterSpacing: 1, textTransform: 'uppercase',
+            display: 'inline-flex', alignItems: 'center', gap: 4,
+          }}>
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="none"
+              stroke={tierColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"/>
+              <path d="M7 11V7a5 5 0 0110 0v4"/>
+            </svg>
+            {tierLabel} plan
+          </span>
         </div>
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,.15)', fontFamily: F, marginTop: 2 }}>
-          Upgrade plan to unlock
-        </div>
+        <p style={{
+          fontSize: 10.5, color: 'rgba(255,255,255,.2)', fontFamily: F,
+          lineHeight: 1.6, margin: 0,
+        }}>
+          {ext.description}
+        </p>
+      </div>
+
+      {/* Upgrade CTA */}
+      <div style={{ flexShrink: 0, position: 'relative' }}>
+        <Link href="/billing" style={{
+          display: 'inline-flex', alignItems: 'center', gap: 5,
+          background: `${tierColor}12`, border: `1px solid ${tierColor}30`,
+          borderRadius: 8, padding: '7px 13px',
+          fontSize: 9.5, fontWeight: 700, letterSpacing: .8,
+          fontFamily: F, color: tierColor, textDecoration: 'none',
+          transition: 'all .2s',
+          whiteSpace: 'nowrap',
+        }}
+          onMouseEnter={e => { e.currentTarget.style.background = `${tierColor}22`; e.currentTarget.style.borderColor = `${tierColor}55`; }}
+          onMouseLeave={e => { e.currentTarget.style.background = `${tierColor}12`; e.currentTarget.style.borderColor = `${tierColor}30`; }}
+        >
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none"
+            stroke={tierColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="18 15 12 9 6 15"/>
+          </svg>
+          Upgrade
+        </Link>
       </div>
     </div>
   );
@@ -320,8 +397,7 @@ export default function ExtensionsPage() {
 
   const db = currentDatabase;
   const available = data?.available || [];
-  const enabled = data?.enabled || [];
-  const unavailable = data?.unavailable || [];
+  const locked = data?.locked || [];
   const summary = data?.summary || {};
 
   const availableNotEnabled = available.filter(e => !e.enabled);
@@ -413,7 +489,7 @@ export default function ExtensionsPage() {
               {[
                 { label: 'Available', value: summary.total_available, color: LIME },
                 { label: 'Enabled',   value: summary.total_enabled,   color: TEAL },
-                { label: 'Locked',    value: summary.total_unavailable, color: 'rgba(255,255,255,.2)' },
+                { label: 'Locked',    value: summary.total_locked,     color: ORANGE },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{
                   background: 'rgba(255,255,255,.04)',
@@ -488,36 +564,53 @@ export default function ExtensionsPage() {
               </Panel>
             )}
 
-            {/* UNAVAILABLE (PLAN LOCKED) */}
-            {unavailable.length > 0 && (
-              <Panel accent="rgba(255,255,255,.08)" style={{ animation: 'fadeUp .4s ease .15s both' }}>
-                <div style={{
-                  padding: '14px 22px', borderBottom: '1px solid rgba(255,255,255,.05)',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                }}>
-                  <span style={{ fontFamily: S, fontSize: 18, color: 'rgba(255,255,255,.35)' }}>
-                    Requires Higher Plan ({unavailable.length})
-                  </span>
-                  <Link href="/billing" style={{
-                    fontSize: 9.5, color: `${TEAL}80`, fontFamily: F, fontWeight: 700,
-                    textDecoration: 'none', letterSpacing: .8, transition: 'color .2s',
-                  }}
-                    onMouseEnter={e => e.currentTarget.style.color = TEAL}
-                    onMouseLeave={e => e.currentTarget.style.color = `${TEAL}80`}
-                  >
-                    Upgrade →
-                  </Link>
-                </div>
-                <div style={{ padding: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
-                  {unavailable.map(name => (
-                    <LockedCard key={name} name={name} />
-                  ))}
-                </div>
-              </Panel>
-            )}
+            {/* LOCKED — grouped by required tier */}
+            {locked.length > 0 && (() => {
+              const byTier = locked.reduce((acc, ext) => {
+                (acc[ext.required_tier] = acc[ext.required_tier] || []).push(ext);
+                return acc;
+              }, {});
+              const tierOrder = ['hobby', 'pro'];
+              return tierOrder.filter(t => byTier[t]).map((tier, i) => (
+                <Panel key={tier} accent={TIER_COLOR[tier]} style={{ animation: `fadeUp .4s ease ${.15 + i * .05}s both` }}>
+                  <div style={{
+                    padding: '14px 22px', borderBottom: '1px solid rgba(255,255,255,.05)',
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+                        stroke={TIER_COLOR[tier]} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2"/>
+                        <path d="M7 11V7a5 5 0 0110 0v4"/>
+                      </svg>
+                      <span style={{ fontFamily: S, fontSize: 18, color: 'rgba(255,255,255,.5)' }}>
+                        Requires {TIER_LABEL[tier]} ({byTier[tier].length})
+                      </span>
+                    </div>
+                    <Link href="/billing" style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 5,
+                      fontSize: 9.5, color: TIER_COLOR[tier], fontFamily: F, fontWeight: 700,
+                      textDecoration: 'none', letterSpacing: .8, transition: 'color .2s',
+                      background: `${TIER_COLOR[tier]}12`, border: `1px solid ${TIER_COLOR[tier]}30`,
+                      borderRadius: 8, padding: '6px 12px',
+                    }}
+                      onMouseEnter={e => e.currentTarget.style.background = `${TIER_COLOR[tier]}22`}
+                      onMouseLeave={e => e.currentTarget.style.background = `${TIER_COLOR[tier]}12`}
+                    >
+                      Upgrade to {TIER_LABEL[tier]} →
+                    </Link>
+                  </div>
+                  <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {byTier[tier].map(ext => (
+                      <LockedCard key={ext.name} ext={ext} />
+                    ))}
+                  </div>
+                </Panel>
+              ));
+            })()}
 
             {/* EMPTY STATE */}
-            {available.length === 0 && unavailable.length === 0 && (
+            {available.length === 0 && locked.length === 0 && (
               <div style={{ textAlign: 'center', padding: '60px 0' }}>
                 <div style={{ fontFamily: S, fontSize: 20, color: 'rgba(255,255,255,.2)', marginBottom: 8 }}>
                   No extensions found
@@ -527,6 +620,7 @@ export default function ExtensionsPage() {
                 </p>
               </div>
             )}
+
 
           </div>
         )}
