@@ -19,6 +19,7 @@ const NAV_SECTIONS = [
     items: [
       { name: "Dashboard", href: "/dashboard", exact: true, icon: "grid" },
       { name: "Databases", href: "/databases", exact: false, icon: "db" },
+      { name: "Redis", href: "/redis", exact: false, icon: "redis" },
       { name: "Teams", href: "/teams", exact: false, icon: "team" },
       { name: "Tools", href: "/tools", exact: false, icon: "tools" },
     ],
@@ -151,6 +152,14 @@ function NavIcon({ name, size = 15, color = "currentColor" }) {
           strokeWidth="1.2"
           strokeLinecap="round"
         />
+      </svg>
+    ),
+    redis: (
+      <svg style={s} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+        <ellipse cx="12" cy="7" rx="9" ry="3" />
+        <path d="M3 7v5c0 1.66 4.03 3 9 3s9-1.34 9-3V7" />
+        <path d="M3 12v5c0 1.66 4.03 3 9 3s9-1.34 9-3v-5" />
+        <line x1="7" y1="7" x2="17" y2="7" strokeWidth={.8} opacity={.5} />
       </svg>
     ),
     tools: (
