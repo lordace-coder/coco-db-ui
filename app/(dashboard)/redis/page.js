@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { redisApi } from '@/lib/api';
 import { useBillingStore } from '@/store';
 
@@ -309,7 +310,7 @@ function RegenResultModal({ result, onClose }) {
 /* ══════════════════════════════════════════════════════════
    INSTANCE CARD
 ══════════════════════════════════════════════════════════ */
-function InstanceCard({ inst, onConnect, onDelete, onRegenResult, onResume }) {
+function InstanceCard({ inst, onConnect, onDelete, onRegenResult, onResume, onManage }) {
   const memPct = inst.max_memory_mb > 0 ? (inst.used_memory_mb / inst.max_memory_mb) * 100 : 0;
   const connPct = inst.max_connections > 0 ? (inst.current_connections / inst.max_connections) * 100 : 0;
   const [deleting, setDeleting] = useState(false);
@@ -464,6 +465,18 @@ function InstanceCard({ inst, onConnect, onDelete, onRegenResult, onResume }) {
           </button>
         )}
 
+        {/* Manage */}
+        <button onClick={() => onManage(inst.id)} title="Manage instance" style={{
+          padding: '8px 11px', background: 'rgba(255,255,255,.03)',
+          border: '1px solid rgba(255,255,255,.08)', borderRadius: 8,
+          color: 'rgba(255,255,255,.3)', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .15s',
+        }}
+          onMouseEnter={e => { e.currentTarget.style.color = TEAL; e.currentTarget.style.borderColor = 'rgba(0,255,209,.25)'; }}
+          onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,.3)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,.08)'; }}>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>
+        </button>
+
         {/* Delete */}
         <button onClick={handleDelete} disabled={deleting} title="Delete instance" style={{
           padding: '8px 11px', background: 'rgba(255,255,255,.03)',
@@ -487,6 +500,7 @@ function InstanceCard({ inst, onConnect, onDelete, onRegenResult, onResume }) {
    MAIN PAGE
 ══════════════════════════════════════════════════════════ */
 export default function RedisPage() {
+  const router = useRouter();
   const { currentPlan, getCurrentPlanLimits, fetchPlans, fetchCurrentPlan } = useBillingStore();
   const tier = (currentPlan?.tier || 'free').toLowerCase();
 
@@ -751,6 +765,7 @@ export default function RedisPage() {
                 onDelete={handleDelete}
                 onResume={handleResume}
                 onRegenResult={setRegenResult}
+                onManage={id => router.push(`/redis/${id}`)}
               />
             ))}
           </div>
