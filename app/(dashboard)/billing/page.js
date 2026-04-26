@@ -8,6 +8,7 @@ import { subscriptionApi, voucherApi } from "@/lib/api";
 const LIME = "#c8ff00";
 const DARK_BG = "#050505";
 const BORDER = "rgba(255,255,255,0.06)";
+const PAYMENTS_ENABLED = false;
 
 export default function BillingPage() {
   const { plans, currentPlan, fetchPlans, fetchCurrentPlan, checkout, loading, checkoutLoading } = useBillingStore();
@@ -33,6 +34,7 @@ export default function BillingPage() {
   const [voucherMsg, setVoucherMsg] = useState(null);
 
   const handleUpgrade = async (tier) => {
+    if (!PAYMENTS_ENABLED) return;
     try {
       const response = await checkout(tier);
       window.location.href = response.checkout_url;
@@ -416,25 +418,26 @@ export default function BillingPage() {
               {currentTier !== "pro" && !isCancelled && (
                 <button
                   onClick={() => handleUpgrade(currentTier === "free" ? "hobby" : "pro")}
-                  disabled={busy}
+                  disabled={busy || !PAYMENTS_ENABLED}
+                  title={!PAYMENTS_ENABLED ? "Payments coming soon" : undefined}
                   style={{
                     padding: "12px 28px",
-                    background: LIME,
+                    background: PAYMENTS_ENABLED ? LIME : "rgba(255,255,255,0.06)",
                     border: "none",
                     borderRadius: 12,
-                    color: "#080808",
+                    color: PAYMENTS_ENABLED ? "#080808" : "rgba(255,255,255,0.4)",
                     fontSize: 13,
                     fontWeight: 700,
                     letterSpacing: "0.5px",
-                    cursor: busy ? "not-allowed" : "pointer",
+                    cursor: busy || !PAYMENTS_ENABLED ? "not-allowed" : "pointer",
                     transition: "all 0.2s ease",
-                    opacity: busy ? 0.6 : 1,
+                    opacity: busy || !PAYMENTS_ENABLED ? 0.6 : 1,
                     fontFamily: "'IBM Plex Mono', monospace",
                   }}
-                  onMouseEnter={(e) => { if (!busy) e.target.style.transform = "translateY(-2px)"; }}
-                  onMouseLeave={(e) => { if (!busy) e.target.style.transform = "translateY(0)"; }}
+                  onMouseEnter={(e) => { if (!busy && PAYMENTS_ENABLED) e.target.style.transform = "translateY(-2px)"; }}
+                  onMouseLeave={(e) => { if (!busy && PAYMENTS_ENABLED) e.target.style.transform = "translateY(0)"; }}
                 >
-                  {busy ? "OPENING CHECKOUT..." : "UPGRADE PLAN"}
+                  {!PAYMENTS_ENABLED ? "COMING SOON" : busy ? "OPENING CHECKOUT..." : "UPGRADE PLAN"}
                 </button>
               )}
               {isCancelled && expiresAt && (
@@ -883,28 +886,39 @@ export default function BillingPage() {
                 {!isCurrent && plan.tier !== "free" && (
                   <button
                     onClick={() => handleUpgrade(plan.tier)}
-                    disabled={busy}
+                    disabled={busy || !PAYMENTS_ENABLED}
+                    title={!PAYMENTS_ENABLED ? "Payments coming soon" : undefined}
                     style={{
                       width: "100%",
                       padding: "12px",
-                      background: isPro
-                        ? "linear-gradient(135deg, #a855f7, #7c3aed)"
-                        : LIME,
-                      border: "none",
+                      background: !PAYMENTS_ENABLED
+                        ? "rgba(255,255,255,0.04)"
+                        : isPro
+                          ? "linear-gradient(135deg, #a855f7, #7c3aed)"
+                          : LIME,
+                      border: !PAYMENTS_ENABLED ? `1px solid ${BORDER}` : "none",
                       borderRadius: 12,
-                      color: isPro ? "#fff" : "#080808",
+                      color: !PAYMENTS_ENABLED
+                        ? "rgba(255,255,255,0.4)"
+                        : isPro
+                          ? "#fff"
+                          : "#080808",
                       fontSize: 13,
                       fontWeight: 700,
                       letterSpacing: "0.5px",
-                      cursor: busy ? "not-allowed" : "pointer",
+                      cursor: busy || !PAYMENTS_ENABLED ? "not-allowed" : "pointer",
                       transition: "all 0.2s ease",
-                      opacity: busy ? 0.6 : 1,
+                      opacity: busy || !PAYMENTS_ENABLED ? 0.6 : 1,
                       fontFamily: "'IBM Plex Mono', monospace",
                     }}
-                    onMouseEnter={(e) => { if (!busy) e.target.style.transform = "translateY(-2px)"; }}
-                    onMouseLeave={(e) => { if (!busy) e.target.style.transform = "translateY(0)"; }}
+                    onMouseEnter={(e) => { if (!busy && PAYMENTS_ENABLED) e.target.style.transform = "translateY(-2px)"; }}
+                    onMouseLeave={(e) => { if (!busy && PAYMENTS_ENABLED) e.target.style.transform = "translateY(0)"; }}
                   >
-                    {busy ? "OPENING CHECKOUT..." : `UPGRADE TO ${plan.tier.toUpperCase()}`}
+                    {!PAYMENTS_ENABLED
+                      ? "COMING SOON"
+                      : busy
+                        ? "OPENING CHECKOUT..."
+                        : `UPGRADE TO ${plan.tier.toUpperCase()}`}
                   </button>
                 )}
 

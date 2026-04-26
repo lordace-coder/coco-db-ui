@@ -35,14 +35,31 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  const isTokenExpired = (token) => {
+    if (!token) return true;
+    try {
+      const payload = token.split(".")[1];
+      if (!payload) return false;
+      const b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+      const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+      const json = JSON.parse(atob(padded));
+      return typeof json.exp === "number" && json.exp * 1000 <= Date.now();
+    } catch {
+      return false;
+    }
+  };
+
   const initAuth = async () => {
     try {
       await db.auth.initAuth();
       const currentUser = db.auth.user;
-      if (!currentUser) {
+      const currentToken = db.auth.getToken?.();
+      if (!currentUser || isTokenExpired(currentToken)) {
         db.auth.logout();
+        setUser(null);
+      } else {
+        setUser(currentUser);
       }
-      setUser(currentUser || null);
     } catch {
       if (!db.auth.user) db.auth.logout();
       setUser(db.auth.user || null);

@@ -920,14 +920,16 @@ export default function CocoDB() {
   const [mouse, setMouse] = useState({ x: 0, y: 0 });
   const { isAuthenticated, loading: authLoading, user } = useAuth();
 
+  const PAYMENTS_ENABLED = false;
+
   const handlePricingCta = (tierName) => {
     if (tierName === "Free") {
       window.location.href = isAuthenticated ? "/dashboard" : "/signup";
       return;
     }
+    if (!PAYMENTS_ENABLED) return;
     const tier = tierName.toLowerCase();
     if (isAuthenticated) {
-      // Embed user_id in checkout URL so the webhook can identify them
       const userId = user?.id || "";
       window.location.href = `${LS_CHECKOUT[tier]}?checkout[custom][user_id]=${userId}&checkout[custom][tier]=${tier}`;
     } else {
@@ -2349,27 +2351,50 @@ export default function CocoDB() {
                       {f}
                     </div>
                   ))}
-                  <MagBtn
-                    data-tip={tier.name}
-                    onClick={() => handlePricingCta(tier.name)}
-                    style={{
-                      marginTop: 22,
-                      width: "100%",
-                      padding: "13px 0",
-                      borderRadius: 10,
-                      border: tier.pop
-                        ? "none"
-                        : "1px solid rgba(255,255,255,.1)",
-                      background: tier.pop ? LIME : "transparent",
-                      color: tier.pop ? "#080808" : "rgba(255,255,255,.4)",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      letterSpacing: 1,
-                      fontFamily: F,
-                    }}
-                  >
-                    {tier.cta}
-                  </MagBtn>
+                  {(() => {
+                    const isPaid = tier.name !== "Free";
+                    const disabled = isPaid && !PAYMENTS_ENABLED;
+                    return (
+                      <MagBtn
+                        data-tip={tier.name}
+                        onClick={() => {
+                          if (disabled) return;
+                          handlePricingCta(tier.name);
+                        }}
+                        disabled={disabled}
+                        aria-disabled={disabled}
+                        title={disabled ? "Payments coming soon" : undefined}
+                        style={{
+                          marginTop: 22,
+                          width: "100%",
+                          padding: "13px 0",
+                          borderRadius: 10,
+                          border: tier.pop
+                            ? "none"
+                            : "1px solid rgba(255,255,255,.1)",
+                          background: disabled
+                            ? "rgba(255,255,255,.04)"
+                            : tier.pop
+                              ? LIME
+                              : "transparent",
+                          color: disabled
+                            ? "rgba(255,255,255,.3)"
+                            : tier.pop
+                              ? "#080808"
+                              : "rgba(255,255,255,.4)",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          letterSpacing: 1,
+                          fontFamily: F,
+                          cursor: disabled ? "not-allowed" : undefined,
+                          opacity: disabled ? 0.6 : 1,
+                          pointerEvents: disabled ? "none" : undefined,
+                        }}
+                      >
+                        {disabled ? "Coming soon" : tier.cta}
+                      </MagBtn>
+                    );
+                  })()}
                 </div>
               </Reveal>
             ))}
