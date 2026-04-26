@@ -23,8 +23,18 @@ export default function RootLayout({ children }) {
 
         {/* favicon */}
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+        <link
+          rel="icon"
+          type="image/png"
+          sizes="32x32"
+          href="/favicon-32.png"
+        />
+        <link
+          rel="icon"
+          type="image/png"
+          sizes="192x192"
+          href="/favicon-192.png"
+        />
         <link rel="apple-touch-icon" sizes="192x192" href="/favicon-192.png" />
         {/* theme meta */}
         <meta name="theme-name" content="cocodb" />
@@ -43,23 +53,12 @@ export default function RootLayout({ children }) {
         />
 
         {/* theme meta */}
-        <meta name="msapplication-TileColor" content="#000000" />
-        <meta
-          name="theme-color"
-          media="(prefers-color-scheme: light)"
-          content="#fff"
-        />
-        <meta
-          name="theme-color"
-          media="(prefers-color-scheme: dark)"
-          content="#000"
-        />
+        <meta name="msapplication-TileColor" content="#0f0f0f" />
+        <meta name="theme-color" content="#0f0f0f" />
       </head>
       <body suppressHydrationWarning={true}>
-{/* <TwSizeIndicator /> */}
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+        {/* <TwSizeIndicator /> */}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

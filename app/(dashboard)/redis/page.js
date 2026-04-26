@@ -120,11 +120,12 @@ function ConnectionDrawer({ instance, onClose }) {
 
   return (
     <div style={{
-      position: 'fixed', inset: 0, zIndex: 80, display: 'flex', alignItems: 'flex-end',
+      position: 'fixed', inset: 0, zIndex: 80, display: 'flex',
+      alignItems: 'flex-end', justifyContent: 'center',
       background: 'rgba(0,0,0,.65)', backdropFilter: 'blur(6px)',
     }} onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{
-        width: '100%', maxWidth: 700, margin: '0 auto',
+        width: '100%', maxWidth: 700,
         background: '#0c0c0c', border: '1px solid rgba(255,255,255,.09)',
         borderBottom: 'none', borderRadius: '20px 20px 0 0',
         padding: '28px 28px 32px', maxHeight: '82vh', overflowY: 'auto',
