@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/cocobase";
 
@@ -14,6 +14,8 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [activeTab, setActiveTab] = useState("profile");
+  const [twoFAStatus, setTwoFAStatus] = useState(null);
+  const [loadingTwoFA, setLoadingTwoFA] = useState(true);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -37,13 +39,62 @@ export default function SettingsPage() {
     }
   };
 
+  const check2FAStatus = async () => {
+    setLoadingTwoFA(true);
+    try {
+      const response = await fetch(
+        "https://api.cocobase.buzz/auth-collections/2fa/status",
+        {
+          method: "GET",
+          headers: {
+            accept: "application/json",
+            "x-api-key": db.apiKey,
+            Authorization: "Bearer " + db.auth.getToken(),
+          },
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to check 2FA status");
+      }
+
+      const data = await response.json();
+      setTwoFAStatus(data.is_enabled);
+    } catch (error) {
+      console.error("Failed to check 2FA status:", error);
+      setTwoFAStatus(false);
+    } finally {
+      setLoadingTwoFA(false);
+    }
+  };
+
   const enable2FA = async (e) => {
+    setLoadingTwoFA(true);
     try {
       await db.auth.enable2FA();
+      setTwoFAStatus(true);
       setMessage("2FA enabled successfully");
       setTimeout(() => setMessage(""), 3000);
     } catch (err) {
+      console.error("Failed to enable 2FA:", err);
       setMessage("Failed to enable 2FA");
+    } finally {
+      setLoadingTwoFA(false);
+    }
+  };
+
+  const disable2FA = async (e) => {
+    setLoadingTwoFA(true);
+    try {
+      await db.auth.disable2FA();
+      setTwoFAStatus(false);
+      setMessage("2FA disabled successfully");
+      setTimeout(() => setMessage(""), 3000);
+    } catch (err) {
+      console.error("Failed to disable 2FA:", err);
+      setMessage("Failed to disable 2FA");
+    } finally {
+      setLoadingTwoFA(false);
     }
   };
 
@@ -281,6 +332,10 @@ export default function SettingsPage() {
           {activeTab === "security" && (
             <SecuritySection
               enable2FA={enable2FA}
+              disable2FA={disable2FA}
+              check2FAStatus={check2FAStatus}
+              twoFAStatus={twoFAStatus}
+              loadingTwoFA={loadingTwoFA}
               LIME={LIME}
               BORDER={BORDER}
             />
@@ -485,12 +540,25 @@ function ProfileSection({
 }
 
 // Security Section Component
-function SecuritySection({ enable2FA, LIME, BORDER }) {
-  const [twoFAEnabled, setTwoFAEnabled] = useState(false);
+function SecuritySection({
+  enable2FA,
+  disable2FA,
+  check2FAStatus,
+  twoFAStatus,
+  loadingTwoFA,
+  LIME,
+  BORDER,
+}) {
+  useEffect(() => {
+    check2FAStatus();
+  }, []);
 
-  const handleEnable2FA = async () => {
-    await enable2FA();
-    setTwoFAEnabled(true);
+  const handleToggle2FA = async () => {
+    if (twoFAStatus) {
+      await disable2FA();
+    } else {
+      await enable2FA();
+    }
   };
 
   return (
@@ -583,42 +651,67 @@ function SecuritySection({ enable2FA, LIME, BORDER }) {
               Add an extra layer of security to your account
             </p>
           </div>
-          {twoFAEnabled ? (
-            <div
-              style={{
-                padding: "8px 16px",
-                background: `${LIME}10`,
-                borderRadius: 20,
-                color: LIME,
-                fontSize: 12,
-                fontWeight: 600,
-              }}
-            >
-              ENABLED
-            </div>
-          ) : (
+          {twoFAStatus ? (
             <button
-              onClick={handleEnable2FA}
+              onClick={handleToggle2FA}
+              disabled={loadingTwoFA}
               style={{
                 padding: "8px 20px",
-                background: "transparent",
+                background: loadingTwoFA
+                  ? `rgba(255,80,80,0.3)`
+                  : "transparent",
+                border: `1px solid #ff5050`,
+                borderRadius: 20,
+                color: "#ff8080",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: loadingTwoFA ? "not-allowed" : "pointer",
+                transition: "all 0.2s ease",
+                fontFamily: "'IBM Plex Mono', monospace",
+                opacity: loadingTwoFA ? 0.6 : 1,
+              }}
+              onMouseEnter={(e) => {
+                if (!loadingTwoFA) {
+                  e.target.style.background = `rgba(255,80,80,0.1)`;
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!loadingTwoFA) {
+                  e.target.style.background = "transparent";
+                }
+              }}
+            >
+              {loadingTwoFA ? "DISABLING..." : "DISABLE"}
+            </button>
+          ) : (
+            <button
+              onClick={handleToggle2FA}
+              disabled={loadingTwoFA}
+              style={{
+                padding: "8px 20px",
+                background: loadingTwoFA ? `${LIME}30` : "transparent",
                 border: `1px solid ${LIME}`,
                 borderRadius: 20,
                 color: LIME,
                 fontSize: 12,
                 fontWeight: 600,
-                cursor: "pointer",
+                cursor: loadingTwoFA ? "not-allowed" : "pointer",
                 transition: "all 0.2s ease",
                 fontFamily: "'IBM Plex Mono', monospace",
+                opacity: loadingTwoFA ? 0.6 : 1,
               }}
               onMouseEnter={(e) => {
-                e.target.style.background = `${LIME}20`;
+                if (!loadingTwoFA) {
+                  e.target.style.background = `${LIME}20`;
+                }
               }}
               onMouseLeave={(e) => {
-                e.target.style.background = "transparent";
+                if (!loadingTwoFA) {
+                  e.target.style.background = "transparent";
+                }
               }}
             >
-              ENABLE
+              {loadingTwoFA ? "ENABLING..." : "ENABLE"}
             </button>
           )}
         </div>
